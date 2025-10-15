@@ -1,8 +1,8 @@
 {
-  "address": "0xc5F2bfeA45bC10153B7A1D8d69Ff31C9fE35306a",
-  "network": "sepolia",
-  "chainId": "11155111",
-  "deployedAt": "2025-10-12T12:46:37.139Z",
-  "deployer": "0x739Bfe3A78A00e8af303e30730820260e572eC3D",
-  "txHash": "0x23484daec3bf3e383981b164659c34d34889726eb0217d3234470a4966639008"
+  "address": "0x5FbDB2315678afecb367f032d93F642f64180aa3",
+  "network": "localhost",
+  "chainId": "31337",
+  "deployedAt": "2025-10-15T18:35:39.021Z",
+  "deployer": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+  "txHash": "0x58728e57f744541808e0df324d5fe0d0c1611c49cdb01d551cbc1099d8f80ef2"
 }

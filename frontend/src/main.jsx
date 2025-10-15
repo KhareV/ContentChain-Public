@@ -1,6 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
+import ErrorBoundary from "./components/ErrorBoundary";
 import "./index.css";
 
 import "@rainbow-me/rainbowkit/styles.css";
@@ -40,17 +41,19 @@ const wagmiConfig = createConfig({
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
-    <WagmiConfig config={wagmiConfig}>
-      <RainbowKitProvider
-        chains={chains}
-        theme={darkTheme({
-          accentColor: "#7b3ff2",
-          accentColorForeground: "white",
-          borderRadius: "medium",
-        })}
-      >
-        <App />
-      </RainbowKitProvider>
-    </WagmiConfig>
+    <ErrorBoundary>
+      <WagmiConfig config={wagmiConfig}>
+        <RainbowKitProvider
+          chains={chains}
+          theme={darkTheme({
+            accentColor: "#7b3ff2",
+            accentColorForeground: "white",
+            borderRadius: "medium",
+          })}
+        >
+          <App />
+        </RainbowKitProvider>
+      </WagmiConfig>
+    </ErrorBoundary>
   </React.StrictMode>
 );

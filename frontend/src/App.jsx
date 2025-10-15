@@ -10,12 +10,16 @@ import { AnimatePresence } from "framer-motion";
 // Components
 import Header from "./components/Header";
 import Footer from "./components/Footer";
+import NotificationContainer from "./components/NotificationContainer";
 
 // Pages
 import Home from "./pages/Home";
 import Marketplace from "./pages/Marketplace";
 import CreatorDashboard from "./pages/CreatorDashboard";
 import Analytics from "./pages/Analytics";
+import MyLicenses from "./pages/MyLicenses";
+import ContentDetails from "./pages/ContentDetails";
+import TransactionHistory from "./pages/TransactionHistory";
 
 function AnimatedRoutes() {
   const location = useLocation();
@@ -27,6 +31,9 @@ function AnimatedRoutes() {
         <Route path="/marketplace" element={<Marketplace />} />
         <Route path="/dashboard" element={<CreatorDashboard />} />
         <Route path="/analytics" element={<Analytics />} />
+        <Route path="/my-licenses" element={<MyLicenses />} />
+        <Route path="/content/:id" element={<ContentDetails />} />
+        <Route path="/transactions" element={<TransactionHistory />} />
       </Routes>
     </AnimatePresence>
   );
@@ -41,6 +48,7 @@ function App() {
           <AnimatedRoutes />
         </main>
         <Footer />
+        <NotificationContainer />
       </div>
     </Router>
   );

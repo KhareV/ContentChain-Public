@@ -8,6 +8,8 @@ import {
   TrendingUp,
   Grid,
   List,
+  DollarSign,
+  Calendar,
 } from "lucide-react";
 import {
   useAccount,
@@ -21,10 +23,14 @@ import { CONTRACT_ADDRESS, CONTRACT_ABI } from "../utils/contract";
 const Marketplace = () => {
   const { address } = useAccount();
   const [searchQuery, setSearchQuery] = useState("");
+  const [creatorSearch, setCreatorSearch] = useState("");
   const [licenseFilter, setLicenseFilter] = useState("all");
   const [sortBy, setSortBy] = useState("newest");
+  const [priceRange, setPriceRange] = useState({ min: "", max: "" });
+  const [dateFilter, setDateFilter] = useState("all"); // all, today, week, month
   const [currentPage, setCurrentPage] = useState(1);
   const [viewMode, setViewMode] = useState("grid");
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
   const itemsPerPage = 12;
   const { scrollY } = useScroll();
   const headerY = useTransform(scrollY, [0, 100], [0, -20]);
@@ -69,11 +75,43 @@ const Marketplace = () => {
       );
     }
 
+    // Creator search
+    if (creatorSearch) {
+      filtered = filtered.filter((content) =>
+        content.creator.toLowerCase().includes(creatorSearch.toLowerCase())
+      );
+    }
+
     // License type filter
     if (licenseFilter !== "all") {
       const licenseTypeMap = { personal: 0, commercial: 1, exclusive: 2 };
       filtered = filtered.filter(
         (content) => content.licenseType === licenseTypeMap[licenseFilter]
+      );
+    }
+
+    // Price range filter
+    if (priceRange.min !== "" || priceRange.max !== "") {
+      filtered = filtered.filter((content) => {
+        const price = Number(content.price);
+        const min = priceRange.min !== "" ? Number(priceRange.min) * 1e18 : 0;
+        const max =
+          priceRange.max !== "" ? Number(priceRange.max) * 1e18 : Infinity;
+        return price >= min && price <= max;
+      });
+    }
+
+    // Date filter
+    if (dateFilter !== "all") {
+      const now = Date.now() / 1000; // Current time in seconds
+      const filterMap = {
+        today: 86400, // 1 day in seconds
+        week: 604800, // 7 days
+        month: 2592000, // 30 days
+      };
+      const cutoff = now - filterMap[dateFilter];
+      filtered = filtered.filter(
+        (content) => Number(content.createdAt) >= cutoff
       );
     }
 
@@ -96,7 +134,15 @@ const Marketplace = () => {
     }
 
     return filtered;
-  }, [allContent, searchQuery, licenseFilter, sortBy]);
+  }, [
+    allContent,
+    searchQuery,
+    creatorSearch,
+    licenseFilter,
+    priceRange,
+    dateFilter,
+    sortBy,
+  ]);
 
   // Pagination
   const totalPages = Math.ceil(filteredContent.length / itemsPerPage);
@@ -234,7 +280,8 @@ const Marketplace = () => {
           transition={{ delay: 0.6 }}
           className="glass-card rounded-2xl p-8 mb-12 border-2 border-purple-500/30 shadow-2xl shadow-purple-500/20"
         >
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+          {/* Basic Filters */}
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-6">
             {/* Enhanced Search */}
             <div className="relative md:col-span-2 group">
               <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-purple-400 group-focus-within:text-purple-300 transition-colors" />
@@ -278,6 +325,100 @@ const Marketplace = () => {
               </select>
             </div>
           </div>
+
+          {/* Advanced Filters Toggle */}
+          <button
+            onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
+            className="text-purple-400 hover:text-purple-300 font-bold mb-4 flex items-center gap-2"
+          >
+            <Filter className="w-4 h-4" />
+            {showAdvancedFilters ? "Hide" : "Show"} Advanced Filters
+          </button>
+
+          {/* Advanced Filters */}
+          {showAdvancedFilters && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={{ opacity: 0, height: 0 }}
+              className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6 pt-6 border-t border-purple-500/20"
+            >
+              {/* Creator Search */}
+              <div className="relative group">
+                <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-purple-400" />
+                <input
+                  type="text"
+                  placeholder="Search by creator address..."
+                  value={creatorSearch}
+                  onChange={(e) => setCreatorSearch(e.target.value)}
+                  className="input-primary w-full pl-12 pr-4"
+                />
+              </div>
+
+              {/* Price Range Min */}
+              <div className="relative group">
+                <DollarSign className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-purple-400" />
+                <input
+                  type="number"
+                  placeholder="Min price (ETH)"
+                  value={priceRange.min}
+                  onChange={(e) =>
+                    setPriceRange({ ...priceRange, min: e.target.value })
+                  }
+                  className="input-primary w-full pl-12 pr-4"
+                  step="0.001"
+                  min="0"
+                />
+              </div>
+
+              {/* Price Range Max */}
+              <div className="relative group">
+                <DollarSign className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-purple-400" />
+                <input
+                  type="number"
+                  placeholder="Max price (ETH)"
+                  value={priceRange.max}
+                  onChange={(e) =>
+                    setPriceRange({ ...priceRange, max: e.target.value })
+                  }
+                  className="input-primary w-full pl-12 pr-4"
+                  step="0.001"
+                  min="0"
+                />
+              </div>
+
+              {/* Date Filter */}
+              <div className="relative group">
+                <Calendar className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-purple-400" />
+                <select
+                  value={dateFilter}
+                  onChange={(e) => setDateFilter(e.target.value)}
+                  className="input-primary w-full pl-12 pr-4 appearance-none cursor-pointer"
+                >
+                  <option value="all">All Time</option>
+                  <option value="today">Today</option>
+                  <option value="week">This Week</option>
+                  <option value="month">This Month</option>
+                </select>
+              </div>
+
+              {/* Clear Filters Button */}
+              <div className="md:col-span-2 flex items-center">
+                <button
+                  onClick={() => {
+                    setSearchQuery("");
+                    setCreatorSearch("");
+                    setLicenseFilter("all");
+                    setPriceRange({ min: "", max: "" });
+                    setDateFilter("all");
+                  }}
+                  className="px-6 py-3 glass-dark text-purple-400 hover:text-white rounded-xl font-bold border border-purple-500/30 hover:border-purple-500/60 transition-all"
+                >
+                  Clear All Filters
+                </button>
+              </div>
+            </motion.div>
+          )}
 
           {/* View Mode Toggle */}
           <div className="flex justify-between items-center mt-6 pt-6 border-t border-purple-500/20">

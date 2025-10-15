@@ -1,0 +1,462 @@
+import React, { useState, useMemo } from "react";
+import { motion } from "framer-motion";
+import {
+  Download,
+  Eye,
+  CheckCircle,
+  Loader,
+  Package,
+  Calendar,
+  DollarSign,
+  ExternalLink,
+  Search,
+  Filter,
+  Crown,
+  ShoppingBag,
+} from "lucide-react";
+import { useAccount } from "wagmi";
+import { useNavigate } from "react-router-dom";
+import {
+  formatEther,
+  formatAddress,
+  getLicenseTypeName,
+} from "../utils/formatters";
+import { IPFS_GATEWAYS } from "../utils/constants";
+import { useUserLicenses } from "../hooks/useUserLicenses";
+
+const MyLicenses = () => {
+  const { address, isConnected } = useAccount();
+  const navigate = useNavigate();
+  const [searchQuery, setSearchQuery] = useState("");
+  const [sortBy, setSortBy] = useState("newest");
+  const [filterType, setFilterType] = useState("all"); // all, purchased, owned
+
+  // Redirect if not connected
+  React.useEffect(() => {
+    if (!isConnected) {
+      navigate("/");
+    }
+  }, [isConnected, navigate]);
+
+  // Fetch user's licenses using the custom hook
+  const { licenses: myLicenses, isLoading: contentLoading } =
+    useUserLicenses(address);
+
+  // Filter and sort licenses
+  const filteredLicenses = useMemo(() => {
+    let filtered = [...myLicenses];
+
+    // Filter by type
+    if (filterType === "purchased") {
+      filtered = filtered.filter((license) => !license.isOwned);
+    } else if (filterType === "owned") {
+      filtered = filtered.filter((license) => license.isOwned);
+    }
+
+    if (searchQuery) {
+      filtered = filtered.filter((license) =>
+        license.title.toLowerCase().includes(searchQuery.toLowerCase())
+      );
+    }
+
+    switch (sortBy) {
+      case "newest":
+        filtered.sort((a, b) => b.purchaseDate - a.purchaseDate);
+        break;
+      case "oldest":
+        filtered.sort((a, b) => a.purchaseDate - b.purchaseDate);
+        break;
+      case "price-high":
+        filtered.sort((a, b) => Number(b.price) - Number(a.price));
+        break;
+      case "price-low":
+        filtered.sort((a, b) => Number(a.price) - Number(b.price));
+        break;
+      default:
+        break;
+    }
+
+    return filtered;
+  }, [myLicenses, searchQuery, sortBy, filterType]);
+
+  const handleDownload = (content) => {
+    // Open in new tab with IPFS gateway
+    const url = `${IPFS_GATEWAYS[0]}${content.ipfsHash}`;
+    window.open(url, "_blank");
+  };
+
+  const handleViewDetails = (content) => {
+    navigate(`/content/${content.id.toString()}`);
+  };
+
+  if (!isConnected) {
+    return null;
+  }
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="min-h-screen py-12 px-4 sm:px-6 lg:px-8 relative overflow-hidden"
+    >
+      {/* Animated Background */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+        <motion.div
+          className="absolute top-0 right-0 w-96 h-96 bg-purple-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20"
+          animate={{
+            scale: [1, 1.3, 1],
+            x: [0, 50, 0],
+            y: [0, 30, 0],
+          }}
+          transition={{
+            duration: 15,
+            repeat: Infinity,
+          }}
+        />
+        <motion.div
+          className="absolute bottom-0 left-0 w-96 h-96 bg-pink-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20"
+          animate={{
+            scale: [1, 1.2, 1],
+            x: [0, -30, 0],
+            y: [0, -50, 0],
+          }}
+          transition={{
+            duration: 20,
+            repeat: Infinity,
+          }}
+        />
+      </div>
+
+      <div className="container mx-auto relative z-10">
+        {/* Header */}
+        <motion.div
+          initial={{ opacity: 0, y: 30 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="mb-12"
+        >
+          <div className="flex items-center gap-3 mb-3">
+            <motion.div
+              animate={{
+                rotate: [0, 360],
+                scale: [1, 1.2, 1],
+              }}
+              transition={{
+                duration: 3,
+                repeat: Infinity,
+              }}
+            >
+              <Package className="w-10 h-10 text-purple-400" />
+            </motion.div>
+            <h1 className="text-5xl font-black gradient-text">My Licenses</h1>
+          </div>
+          <p className="text-xl text-gray-400">
+            Access and manage your purchased content licenses and owned content
+          </p>
+        </motion.div>
+
+        {/* Stats */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.2 }}
+          className="grid grid-cols-1 sm:grid-cols-4 gap-6 mb-12"
+        >
+          {[
+            {
+              label: "Total Licenses",
+              value: filteredLicenses.length,
+              icon: Package,
+              gradient: "from-purple-500 to-pink-500",
+            },
+            {
+              label: "Purchased",
+              value: myLicenses.filter((l) => !l.isOwned).length,
+              icon: ShoppingBag,
+              gradient: "from-blue-500 to-cyan-500",
+            },
+            {
+              label: "Owned Content",
+              value: myLicenses.filter((l) => l.isOwned).length,
+              icon: Crown,
+              gradient: "from-yellow-500 to-orange-500",
+            },
+            {
+              label: "Total Spent",
+              value: `${formatEther(
+                myLicenses
+                  .filter((l) => !l.isOwned)
+                  .reduce((sum, l) => sum + l.price, 0n)
+              )} ETH`,
+              icon: DollarSign,
+              gradient: "from-green-500 to-emerald-500",
+            },
+          ].map((stat, index) => (
+            <motion.div
+              key={stat.label}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.3 + index * 0.1 }}
+              whileHover={{ scale: 1.05, y: -5 }}
+              className="glass-card rounded-2xl p-6 border-2 border-purple-500/30 shadow-lg"
+            >
+              <div className="flex items-center justify-between mb-3">
+                <div
+                  className={`p-3 rounded-lg bg-gradient-to-br ${stat.gradient}`}
+                >
+                  <stat.icon className="w-6 h-6 text-white" />
+                </div>
+              </div>
+              <p className="text-gray-400 text-sm mb-1">{stat.label}</p>
+              <p className="text-2xl font-bold text-white">{stat.value}</p>
+            </motion.div>
+          ))}
+        </motion.div>
+
+        {/* Filters */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.4 }}
+          className="glass-card rounded-2xl p-6 mb-8 border-2 border-purple-500/30"
+        >
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {/* Search */}
+            <div className="relative group">
+              <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-purple-400" />
+              <input
+                type="text"
+                placeholder="Search licenses..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="input-primary w-full pl-12 pr-4"
+              />
+            </div>
+
+            {/* Filter Type */}
+            <div className="relative group">
+              <Filter className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-purple-400" />
+              <select
+                value={filterType}
+                onChange={(e) => setFilterType(e.target.value)}
+                className="input-primary w-full pl-12 pr-4 appearance-none cursor-pointer"
+              >
+                <option value="all">All Licenses</option>
+                <option value="purchased">Purchased Only</option>
+                <option value="owned">My Content Only</option>
+              </select>
+            </div>
+
+            {/* Sort */}
+            <div className="relative group">
+              <Filter className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-purple-400" />
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value)}
+                className="input-primary w-full pl-12 pr-4 appearance-none cursor-pointer"
+              >
+                <option value="newest">Newest First</option>
+                <option value="oldest">Oldest First</option>
+                <option value="price-high">Price: High to Low</option>
+                <option value="price-low">Price: Low to High</option>
+              </select>
+            </div>
+          </div>
+        </motion.div>
+
+        {/* Loading State */}
+        {contentLoading && (
+          <div className="flex flex-col justify-center items-center py-20">
+            <motion.div
+              animate={{ rotate: 360 }}
+              transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
+              className="w-16 h-16 border-4 border-purple-500/30 border-t-purple-500 rounded-full mb-4"
+            />
+            <p className="text-purple-300 font-semibold">
+              Loading your licenses...
+            </p>
+          </div>
+        )}
+
+        {/* Empty State */}
+        {!contentLoading && filteredLicenses.length === 0 && (
+          <motion.div
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="text-center py-20"
+          >
+            <motion.div
+              animate={{
+                y: [0, -10, 0],
+              }}
+              transition={{
+                duration: 2,
+                repeat: Infinity,
+              }}
+              className="w-32 h-32 bg-gradient-to-br from-purple-500/20 to-pink-500/20 rounded-full flex items-center justify-center mx-auto mb-6 border-4 border-purple-500/30"
+            >
+              <Package className="w-16 h-16 text-purple-400" />
+            </motion.div>
+            <p className="text-gray-400 text-lg mb-6">
+              {searchQuery
+                ? "No licenses found matching your search"
+                : "You haven't purchased any licenses yet"}
+            </p>
+            <motion.button
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
+              onClick={() => navigate("/marketplace")}
+              className="btn-primary"
+            >
+              Browse Marketplace
+            </motion.button>
+          </motion.div>
+        )}
+
+        {/* Licenses Grid */}
+        {!contentLoading && filteredLicenses.length > 0 && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 0.6 }}
+            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
+          >
+            {filteredLicenses.map((license, index) => (
+              <motion.div
+                key={license.id.toString()}
+                initial={{ opacity: 0, y: 30 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: index * 0.05 }}
+                whileHover={{ scale: 1.02, y: -5 }}
+                className="glass-card rounded-2xl overflow-hidden border-2 border-purple-500/20 hover:border-purple-500/40 transition-all group"
+              >
+                {/* Image */}
+                <div className="relative aspect-video bg-gradient-to-br from-gray-800 to-gray-900">
+                  <img
+                    src={`${IPFS_GATEWAYS[0]}${license.ipfsHash}`}
+                    alt={license.title}
+                    className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+                    onError={(e) => {
+                      e.target.src =
+                        "https://via.placeholder.com/400x225?text=Content";
+                    }}
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black via-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+
+                  {/* License Badge */}
+                  <div className="absolute top-4 right-4 px-3 py-1.5 bg-green-500/90 text-white text-xs font-bold rounded-full border-2 border-green-400 shadow-lg flex items-center gap-1.5">
+                    {license.isOwned ? (
+                      <>
+                        <Crown className="w-3 h-3" />
+                        Owner
+                      </>
+                    ) : (
+                      <>
+                        <CheckCircle className="w-3 h-3" />
+                        Licensed
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {/* Content */}
+                <div className="p-6">
+                  <h3 className="text-xl font-bold text-white mb-3 truncate group-hover:gradient-text transition-all">
+                    {license.title}
+                  </h3>
+
+                  {/* Info Grid */}
+                  <div className="space-y-2 mb-4">
+                    {!license.isOwned && (
+                      <div className="flex items-center justify-between text-sm">
+                        <span className="text-gray-400">Creator</span>
+                        <span className="text-purple-300 font-mono">
+                          {formatAddress(license.creator)}
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-gray-400">License Type</span>
+                      <span className="text-white font-bold">
+                        {getLicenseTypeName(license.licenseType)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-gray-400">
+                        {license.isOwned ? "Price" : "Price Paid"}
+                      </span>
+                      <span className="text-green-400 font-bold">
+                        {formatEther(license.price)} ETH
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-gray-400">
+                        {license.isOwned ? "Created" : "Purchase Date"}
+                      </span>
+                      <span className="text-white">
+                        {license.purchaseDate.toLocaleDateString()}
+                      </span>
+                    </div>
+                    {license.isOwned && license.totalSales > 0 && (
+                      <div className="flex items-center justify-between text-sm">
+                        <span className="text-gray-400">Total Sales</span>
+                        <span className="text-purple-400 font-bold">
+                          {license.totalSales.toString()}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Action Buttons */}
+                  <div className="flex gap-2">
+                    <motion.button
+                      whileHover={{ scale: 1.05 }}
+                      whileTap={{ scale: 0.95 }}
+                      onClick={() => handleDownload(license)}
+                      className="flex-1 px-4 py-3 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-xl font-bold flex items-center justify-center gap-2 shadow-lg hover:shadow-purple-500/50 transition-all"
+                    >
+                      <Download className="w-4 h-4" />
+                      Download
+                    </motion.button>
+                    <motion.button
+                      whileHover={{ scale: 1.05 }}
+                      whileTap={{ scale: 0.95 }}
+                      onClick={() => handleViewDetails(license)}
+                      className="px-4 py-3 glass-dark text-white rounded-xl font-bold flex items-center justify-center border border-purple-500/30 hover:border-purple-500/60 transition-all"
+                    >
+                      <Eye className="w-4 h-4" />
+                    </motion.button>
+                  </div>
+
+                  {/* External Links */}
+                  <div className="flex gap-2 mt-3">
+                    <a
+                      href={`${IPFS_GATEWAYS[0]}${license.ipfsHash}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex-1 text-xs text-center px-3 py-2 glass-dark text-purple-400 hover:text-purple-300 rounded-lg border border-purple-500/20 hover:border-purple-500/40 transition-all flex items-center justify-center gap-1"
+                    >
+                      <ExternalLink className="w-3 h-3" />
+                      IPFS
+                    </a>
+                    <a
+                      href={`${IPFS_GATEWAYS[3]}${license.ipfsHash}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex-1 text-xs text-center px-3 py-2 glass-dark text-purple-400 hover:text-purple-300 rounded-lg border border-purple-500/20 hover:border-purple-500/40 transition-all flex items-center justify-center gap-1"
+                    >
+                      <ExternalLink className="w-3 h-3" />
+                      Pinata
+                    </a>
+                  </div>
+                </div>
+              </motion.div>
+            ))}
+          </motion.div>
+        )}
+      </div>
+    </motion.div>
+  );
+};
+
+export default MyLicenses;

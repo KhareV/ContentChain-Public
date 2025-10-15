@@ -27,8 +27,10 @@ const Header = () => {
   const navLinks = [
     { name: "Home", path: "/" },
     { name: "Marketplace", path: "/marketplace" },
+    { name: "My Licenses", path: "/my-licenses" },
     { name: "Dashboard", path: "/dashboard" },
     { name: "Analytics", path: "/analytics" },
+    { name: "Transactions", path: "/transactions" },
   ];
 
   const isActive = (path) => location.pathname === path;

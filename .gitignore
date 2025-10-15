@@ -35,10 +35,6 @@ Thumbs.db
 # Testing
 coverage/
 
-# Misc
-*.log
-.cache
-
 # Local environment files
 .env
 .env.*
