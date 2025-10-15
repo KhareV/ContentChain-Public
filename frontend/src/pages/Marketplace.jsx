@@ -1,6 +1,14 @@
 import React, { useState, useMemo } from "react";
-import { motion } from "framer-motion";
-import { Search, Filter, Loader } from "lucide-react";
+import { motion, useScroll, useTransform } from "framer-motion";
+import {
+  Search,
+  Filter,
+  Loader,
+  Sparkles,
+  TrendingUp,
+  Grid,
+  List,
+} from "lucide-react";
 import {
   useAccount,
   useContractRead,
@@ -16,7 +24,10 @@ const Marketplace = () => {
   const [licenseFilter, setLicenseFilter] = useState("all");
   const [sortBy, setSortBy] = useState("newest");
   const [currentPage, setCurrentPage] = useState(1);
+  const [viewMode, setViewMode] = useState("grid");
   const itemsPerPage = 12;
+  const { scrollY } = useScroll();
+  const headerY = useTransform(scrollY, [0, 100], [0, -20]);
 
   // Fetch all active content
   const {
@@ -126,55 +137,124 @@ const Marketplace = () => {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="min-h-screen py-12 px-4 sm:px-6 lg:px-8"
+      className="min-h-screen py-12 px-4 sm:px-6 lg:px-8 relative overflow-hidden"
     >
-      <div className="container mx-auto">
-        {/* Header */}
-        <div className="text-center mb-12">
-          <motion.h1
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="text-4xl sm:text-5xl font-bold text-white mb-4"
+      {/* Animated Background Elements */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+        <motion.div
+          className="absolute top-20 -right-20 w-96 h-96 bg-purple-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20"
+          animate={{
+            scale: [1, 1.2, 1],
+            rotate: [0, 90, 0],
+          }}
+          transition={{
+            duration: 20,
+            repeat: Infinity,
+          }}
+        ></motion.div>
+        <motion.div
+          className="absolute bottom-20 -left-20 w-96 h-96 bg-pink-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20"
+          animate={{
+            scale: [1, 1.3, 1],
+            rotate: [0, -90, 0],
+          }}
+          transition={{
+            duration: 15,
+            repeat: Infinity,
+          }}
+        ></motion.div>
+      </div>
+
+      <div className="container mx-auto relative z-10">
+        {/* Enhanced Header */}
+        <motion.div className="text-center mb-16" style={{ y: headerY }}>
+          <motion.div
+            initial={{ scale: 0 }}
+            animate={{ scale: 1 }}
+            transition={{ type: "spring", stiffness: 200 }}
+            className="inline-block mb-4"
           >
-            Content Marketplace
+            <Sparkles className="w-16 h-16 text-yellow-400 mx-auto animate-pulse" />
+          </motion.div>
+          <motion.h1
+            initial={{ opacity: 0, y: 30 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="text-5xl sm:text-6xl lg:text-7xl font-black mb-6"
+          >
+            <span className="gradient-text">Content Marketplace</span>
           </motion.h1>
           <motion.p
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.1 }}
-            className="text-xl text-gray-400"
+            transition={{ delay: 0.2 }}
+            className="text-xl sm:text-2xl text-gray-300 max-w-3xl mx-auto"
           >
-            Discover and license premium content from creators worldwide
+            Discover and license{" "}
+            <span className="text-purple-400 font-bold">premium content</span>{" "}
+            from creators worldwide
           </motion.p>
-        </div>
 
-        {/* Filters and Search */}
+          {/* Stats Bar */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.4 }}
+            className="flex justify-center gap-8 mt-8 flex-wrap"
+          >
+            {[
+              {
+                label: "Total Content",
+                value: filteredContent.length,
+                icon: Grid,
+              },
+              { label: "Active Creators", value: "500+", icon: TrendingUp },
+              { label: "Licenses Sold", value: "10K+", icon: Sparkles },
+            ].map((stat, index) => (
+              <motion.div
+                key={index}
+                whileHover={{ scale: 1.1, y: -5 }}
+                className="flex items-center gap-3 px-6 py-3 glass-card rounded-xl border border-purple-500/30"
+              >
+                <stat.icon className="w-5 h-5 text-purple-400" />
+                <div className="text-left">
+                  <div className="text-sm text-gray-400">{stat.label}</div>
+                  <div className="text-lg font-black gradient-text">
+                    {stat.value}
+                  </div>
+                </div>
+              </motion.div>
+            ))}
+          </motion.div>
+        </motion.div>
+
+        {/* Enhanced Filters and Search */}
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
+          initial={{ opacity: 0, y: 30 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2 }}
-          className="bg-gray-800/50 backdrop-blur-sm rounded-xl p-6 mb-8 border border-purple-500/20"
+          transition={{ delay: 0.6 }}
+          className="glass-card rounded-2xl p-8 mb-12 border-2 border-purple-500/30 shadow-2xl shadow-purple-500/20"
         >
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {/* Search */}
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+            {/* Enhanced Search */}
+            <div className="relative md:col-span-2 group">
+              <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-purple-400 group-focus-within:text-purple-300 transition-colors" />
               <input
                 type="text"
                 placeholder="Search content..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-10 pr-4 py-3 bg-gray-900/50 border border-purple-500/20 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-purple-500 transition-colors"
+                className="input-primary w-full pl-12 pr-4"
               />
+              <motion.div className="absolute inset-0 rounded-xl bg-gradient-to-r from-purple-500/20 to-pink-500/20 opacity-0 group-focus-within:opacity-100 transition-opacity -z-10 blur-xl" />
             </div>
 
-            {/* License Filter */}
-            <div className="relative">
-              <Filter className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
+            {/* Enhanced License Filter */}
+            <div className="relative group">
+              <Filter className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-purple-400 pointer-events-none" />
               <select
                 value={licenseFilter}
                 onChange={(e) => setLicenseFilter(e.target.value)}
-                className="w-full pl-10 pr-4 py-3 bg-gray-900/50 border border-purple-500/20 rounded-lg text-white focus:outline-none focus:border-purple-500 transition-colors appearance-none"
+                className="input-primary w-full pl-12 pr-4 appearance-none cursor-pointer"
               >
                 <option value="all">All Licenses</option>
                 <option value="personal">Personal Use</option>
@@ -183,108 +263,238 @@ const Marketplace = () => {
               </select>
             </div>
 
-            {/* Sort */}
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
-              className="w-full px-4 py-3 bg-gray-900/50 border border-purple-500/20 rounded-lg text-white focus:outline-none focus:border-purple-500 transition-colors"
-            >
-              <option value="newest">Newest First</option>
-              <option value="price-low">Price: Low to High</option>
-              <option value="price-high">Price: High to Low</option>
-              <option value="popular">Most Popular</option>
-            </select>
+            {/* Enhanced Sort */}
+            <div className="relative group">
+              <TrendingUp className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-purple-400 pointer-events-none" />
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value)}
+                className="input-primary w-full pl-12 pr-4 appearance-none cursor-pointer"
+              >
+                <option value="newest">Newest First</option>
+                <option value="price-low">Price: Low to High</option>
+                <option value="price-high">Price: High to Low</option>
+                <option value="popular">Most Popular</option>
+              </select>
+            </div>
+          </div>
+
+          {/* View Mode Toggle */}
+          <div className="flex justify-between items-center mt-6 pt-6 border-t border-purple-500/20">
+            <div className="text-sm text-gray-400">
+              Showing{" "}
+              <span className="text-white font-bold">
+                {paginatedContent.length}
+              </span>{" "}
+              of{" "}
+              <span className="text-white font-bold">
+                {filteredContent.length}
+              </span>{" "}
+              items
+            </div>
+            <div className="flex gap-2">
+              <motion.button
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+                onClick={() => setViewMode("grid")}
+                className={`p-3 rounded-xl transition-all ${
+                  viewMode === "grid"
+                    ? "bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-lg"
+                    : "glass-dark text-gray-400 hover:text-white"
+                }`}
+              >
+                <Grid className="w-5 h-5" />
+              </motion.button>
+              <motion.button
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+                onClick={() => setViewMode("list")}
+                className={`p-3 rounded-xl transition-all ${
+                  viewMode === "list"
+                    ? "bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-lg"
+                    : "glass-dark text-gray-400 hover:text-white"
+                }`}
+              >
+                <List className="w-5 h-5" />
+              </motion.button>
+            </div>
           </div>
         </motion.div>
 
-        {/* Loading State */}
+        {/* Enhanced Loading State */}
         {contentLoading && (
-          <div className="flex justify-center items-center py-20">
-            <Loader className="w-12 h-12 text-purple-400 animate-spin" />
-          </div>
-        )}
-
-        {/* Content Grid */}
-        {!contentLoading && paginatedContent.length > 0 && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.3 }}
-            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 mb-8"
-          >
-            {paginatedContent.map((content) => (
-              <ContentCard
-                key={content.id.toString()}
-                content={content}
-                onPurchase={handlePurchase}
-                isOwned={isCreator(content.creator)} // Show "Your Content" for creator
-              />
-            ))}
-          </motion.div>
-        )}
-
-        {/* Empty State */}
-        {!contentLoading && paginatedContent.length === 0 && (
-          <div className="text-center py-20">
-            <div className="w-24 h-24 bg-gray-800 rounded-full flex items-center justify-center mx-auto mb-6">
-              <Search className="w-12 h-12 text-gray-600" />
-            </div>
-            <h3 className="text-2xl font-bold text-white mb-2">
-              No content found
-            </h3>
-            <p className="text-gray-400">
-              {searchQuery || licenseFilter !== "all"
-                ? "Try adjusting your filters"
-                : "Be the first to upload content!"}
+          <div className="flex flex-col justify-center items-center py-32">
+            <motion.div
+              animate={{ rotate: 360 }}
+              transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
+              className="w-20 h-20 border-4 border-purple-500/30 border-t-purple-500 rounded-full mb-6"
+            ></motion.div>
+            <p className="text-purple-300 text-lg font-semibold animate-pulse">
+              Loading amazing content...
             </p>
           </div>
         )}
 
-        {/* Pagination */}
+        {/* Enhanced Content Grid */}
+        {!contentLoading && paginatedContent.length > 0 && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 0.8 }}
+            className={`grid gap-8 mb-12 ${
+              viewMode === "grid"
+                ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+                : "grid-cols-1"
+            }`}
+          >
+            {paginatedContent.map((content, index) => (
+              <motion.div
+                key={content.id.toString()}
+                initial={{ opacity: 0, y: 30 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: index * 0.05 }}
+              >
+                <ContentCard
+                  content={content}
+                  onPurchase={handlePurchase}
+                  isOwned={isCreator(content.creator)}
+                />
+              </motion.div>
+            ))}
+          </motion.div>
+        )}
+
+        {/* Enhanced Empty State */}
+        {!contentLoading && paginatedContent.length === 0 && (
+          <motion.div
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="text-center py-32"
+          >
+            <motion.div
+              animate={{
+                scale: [1, 1.1, 1],
+                rotate: [0, 5, -5, 0],
+              }}
+              transition={{
+                duration: 3,
+                repeat: Infinity,
+              }}
+              className="w-32 h-32 bg-gradient-to-br from-purple-500/20 to-pink-500/20 rounded-full flex items-center justify-center mx-auto mb-8 border-4 border-purple-500/30"
+            >
+              <Search className="w-16 h-16 text-purple-400" />
+            </motion.div>
+            <h3 className="text-3xl font-black text-white mb-3">
+              No content found
+            </h3>
+            <p className="text-xl text-gray-400 mb-8">
+              {searchQuery || licenseFilter !== "all"
+                ? "Try adjusting your filters"
+                : "Be the first to upload content!"}
+            </p>
+            {(searchQuery || licenseFilter !== "all") && (
+              <motion.button
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+                onClick={() => {
+                  setSearchQuery("");
+                  setLicenseFilter("all");
+                }}
+                className="btn-primary"
+              >
+                Clear Filters
+              </motion.button>
+            )}
+          </motion.div>
+        )}
+
+        {/* Enhanced Pagination */}
         {totalPages > 1 && (
-          <div className="flex justify-center items-center gap-2 mt-8">
-            <button
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="flex justify-center items-center gap-3 mt-12"
+          >
+            <motion.button
+              whileHover={{ scale: 1.05, x: -2 }}
+              whileTap={{ scale: 0.95 }}
               onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
               disabled={currentPage === 1}
-              className="px-4 py-2 bg-gray-800 hover:bg-gray-700 disabled:bg-gray-900 disabled:text-gray-600 text-white rounded-lg transition-colors"
+              className="px-6 py-3 glass-card hover:glass text-white rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed font-bold border border-purple-500/30"
             >
               Previous
-            </button>
+            </motion.button>
 
-            {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
-              <button
-                key={page}
-                onClick={() => setCurrentPage(page)}
-                className={`px-4 py-2 rounded-lg transition-colors ${
-                  currentPage === page
-                    ? "bg-gradient-to-r from-purple-600 to-pink-600 text-white"
-                    : "bg-gray-800 hover:bg-gray-700 text-white"
-                }`}
-              >
-                {page}
-              </button>
-            ))}
+            <div className="flex gap-2">
+              {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
+                let pageNum;
+                if (totalPages <= 5) {
+                  pageNum = i + 1;
+                } else if (currentPage <= 3) {
+                  pageNum = i + 1;
+                } else if (currentPage >= totalPages - 2) {
+                  pageNum = totalPages - 4 + i;
+                } else {
+                  pageNum = currentPage - 2 + i;
+                }
 
-            <button
+                return (
+                  <motion.button
+                    key={pageNum}
+                    whileHover={{ scale: 1.1, y: -2 }}
+                    whileTap={{ scale: 0.95 }}
+                    onClick={() => setCurrentPage(pageNum)}
+                    className={`w-12 h-12 rounded-xl transition-all font-bold ${
+                      currentPage === pageNum
+                        ? "bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-xl shadow-purple-500/50"
+                        : "glass-card hover:glass text-white border border-purple-500/20"
+                    }`}
+                  >
+                    {pageNum}
+                  </motion.button>
+                );
+              })}
+            </div>
+
+            <motion.button
+              whileHover={{ scale: 1.05, x: 2 }}
+              whileTap={{ scale: 0.95 }}
               onClick={() =>
                 setCurrentPage((prev) => Math.min(prev + 1, totalPages))
               }
               disabled={currentPage === totalPages}
-              className="px-4 py-2 bg-gray-800 hover:bg-gray-700 disabled:bg-gray-900 disabled:text-gray-600 text-white rounded-lg transition-colors"
+              className="px-6 py-3 glass-card hover:glass text-white rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed font-bold border border-purple-500/30"
             >
               Next
-            </button>
-          </div>
+            </motion.button>
+          </motion.div>
         )}
 
-        {/* Purchase Success Toast */}
+        {/* Enhanced Purchase Success Toast */}
         {purchaseSuccess && (
           <motion.div
-            initial={{ opacity: 0, y: 50 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="fixed bottom-8 right-8 bg-green-600 text-white px-6 py-4 rounded-xl shadow-lg"
+            initial={{ opacity: 0, y: 100, scale: 0.8 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 100, scale: 0.8 }}
+            className="fixed bottom-8 right-8 glass-card border-2 border-green-500/50 text-white px-8 py-6 rounded-2xl shadow-2xl shadow-green-500/50 z-50"
           >
-            Purchase successful! License acquired.
+            <div className="flex items-center gap-4">
+              <motion.div
+                animate={{ scale: [1, 1.2, 1], rotate: [0, 360, 0] }}
+                transition={{ duration: 0.5 }}
+                className="w-12 h-12 bg-green-500 rounded-full flex items-center justify-center"
+              >
+                <Sparkles className="w-6 h-6 text-white" />
+              </motion.div>
+              <div>
+                <div className="font-black text-lg mb-1">
+                  Purchase Successful!
+                </div>
+                <div className="text-sm text-gray-300">
+                  License has been acquired
+                </div>
+              </div>
+            </div>
           </motion.div>
         )}
       </div>

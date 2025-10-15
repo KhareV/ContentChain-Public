@@ -1,6 +1,12 @@
 import React, { useState } from "react";
-import { motion } from "framer-motion";
-import { ShoppingCart, CheckCircle, Eye, AlertCircle } from "lucide-react";
+import { motion, useMotionValue, useTransform } from "framer-motion";
+import {
+  ShoppingCart,
+  CheckCircle,
+  Eye,
+  AlertCircle,
+  Sparkles,
+} from "lucide-react";
 import {
   formatEther,
   formatAddress,
@@ -12,6 +18,12 @@ const ContentCard = ({ content, onPurchase, isOwned = false }) => {
   const [imageError, setImageError] = useState(false);
   const [imageLoading, setImageLoading] = useState(true);
   const [gatewayIndex, setGatewayIndex] = useState(0);
+
+  // 3D Tilt Effect
+  const x = useMotionValue(0);
+  const y = useMotionValue(0);
+  const rotateX = useTransform(y, [-100, 100], [5, -5]);
+  const rotateY = useTransform(x, [-100, 100], [-5, 5]);
 
   const licenseColors = {
     0: "bg-blue-500/20 text-blue-300 border-blue-500/30", // PERSONAL
@@ -58,167 +70,254 @@ const ContentCard = ({ content, onPurchase, isOwned = false }) => {
     }
   };
 
+  const handleMouseMove = (event) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const centerX = rect.left + rect.width / 2;
+    const centerY = rect.top + rect.height / 2;
+    x.set(event.clientX - centerX);
+    y.set(event.clientY - centerY);
+  };
+
+  const handleMouseLeave = () => {
+    x.set(0);
+    y.set(0);
+  };
+
   return (
     <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      whileHover={{ scale: 1.03, y: -5 }}
-      transition={{ duration: 0.3 }}
-      className="bg-gradient-to-br from-gray-800/50 to-gray-900/50 rounded-xl overflow-hidden border border-purple-500/20 backdrop-blur-sm shadow-lg hover:shadow-purple-500/20 hover:shadow-2xl group"
+      initial={{ opacity: 0, y: 30, scale: 0.95 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      whileHover={{ scale: 1.05, y: -10 }}
+      onMouseMove={handleMouseMove}
+      onMouseLeave={handleMouseLeave}
+      style={{
+        rotateX: rotateX,
+        rotateY: rotateY,
+        transformStyle: "preserve-3d",
+      }}
+      transition={{ type: "spring", stiffness: 260, damping: 20 }}
+      className="relative rounded-2xl overflow-hidden group cursor-pointer"
     >
-      {/* Image Container */}
-      <div className="relative aspect-video overflow-hidden bg-gray-800">
-        {imageLoading && !imageError && (
-          <div className="absolute inset-0 flex items-center justify-center bg-gray-800">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-500"></div>
-          </div>
-        )}
+      {/* Animated Gradient Border */}
+      <div className="absolute inset-0 rounded-2xl bg-gradient-to-br from-purple-500 via-pink-500 to-cyan-500 opacity-0 group-hover:opacity-100 transition-opacity duration-500 blur-md -z-10"></div>
 
-        {!imageError && imageUrl ? (
-          <img
-            src={imageUrl}
-            alt={content.title}
-            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-110"
-            onLoad={handleImageLoad}
-            onError={handleImageError}
-            style={{ display: imageLoading ? "none" : "block" }}
-          />
-        ) : (
-          <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-gray-800 to-gray-900 p-4">
-            <Eye className="w-16 h-16 text-gray-600 mb-2" />
-            <p className="text-gray-500 text-sm font-semibold">
-              Preview Not Available
-            </p>
-            <p className="text-gray-600 text-xs mt-1 text-center break-all">
-              {content.ipfsHash?.substring(0, 20)}...
-            </p>
-            <p className="text-gray-700 text-xs mt-1">
-              Tried {IPFS_GATEWAYS.length} gateways
-            </p>
-            {content.ipfsHash && (
-              <div className="mt-3 flex flex-col gap-1">
-                <a
-                  href={`https://ipfs.io/ipfs/${content.ipfsHash}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-purple-400 hover:text-purple-300 text-xs underline"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  IPFS.io ↗
-                </a>
-                <a
-                  href={`https://gateway.pinata.cloud/ipfs/${content.ipfsHash}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-purple-400 hover:text-purple-300 text-xs underline"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  Pinata ↗
-                </a>
-              </div>
-            )}
-          </div>
-        )}
+      {/* Main Card Container */}
+      <div className="relative glass-card rounded-2xl overflow-hidden border-2 border-purple-500/20 group-hover:border-purple-500/60 transition-all duration-500 backdrop-blur-xl shadow-2xl">
+        {/* Shine Effect */}
+        <motion.div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000 pointer-events-none z-30"></motion.div>
 
-        {/* Overlay with View Icon */}
-        <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center">
-          <Eye className="w-12 h-12 text-white" />
-        </div>
+        {/* Image Container */}
+        <div className="relative aspect-video overflow-hidden bg-gradient-to-br from-gray-800 to-gray-900">
+          {imageLoading && !imageError && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-br from-gray-800 to-gray-900">
+              <motion.div
+                animate={{ rotate: 360 }}
+                transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
+                className="w-16 h-16 border-4 border-purple-500/30 border-t-purple-500 rounded-full mb-3"
+              ></motion.div>
+              <p className="text-purple-300 text-sm font-semibold animate-pulse">
+                Loading...
+              </p>
+            </div>
+          )}
 
-        {/* License Badge */}
-        <div className="absolute top-3 right-3">
-          <span
-            className={`px-3 py-1 rounded-full text-xs font-semibold border ${
-              licenseColors[content.licenseType]
-            }`}
+          {!imageError && imageUrl ? (
+            <motion.img
+              src={imageUrl}
+              alt={content.title}
+              className="w-full h-full object-cover"
+              onLoad={handleImageLoad}
+              onError={handleImageError}
+              style={{ display: imageLoading ? "none" : "block" }}
+              whileHover={{ scale: 1.15 }}
+              transition={{ duration: 0.6 }}
+            />
+          ) : (
+            <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-gray-800 via-gray-900 to-gray-800 p-4">
+              <motion.div
+                animate={{
+                  scale: [1, 1.1, 1],
+                  opacity: [0.5, 1, 0.5],
+                }}
+                transition={{ duration: 2, repeat: Infinity }}
+              >
+                <Eye className="w-20 h-20 text-gray-600 mb-3" />
+              </motion.div>
+              <p className="text-gray-500 text-sm font-bold mb-1">
+                Preview Not Available
+              </p>
+              <p className="text-gray-600 text-xs text-center break-all px-4 mb-3">
+                {content.ipfsHash?.substring(0, 24)}...
+              </p>
+              {content.ipfsHash && (
+                <div className="flex gap-2">
+                  <a
+                    href={`https://ipfs.io/ipfs/${content.ipfsHash}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3 py-1 glass-card text-purple-400 hover:text-purple-300 text-xs font-semibold rounded-lg border border-purple-500/30 hover:border-purple-500/60 transition-all"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    IPFS.io ↗
+                  </a>
+                  <a
+                    href={`https://gateway.pinata.cloud/ipfs/${content.ipfsHash}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3 py-1 glass-card text-purple-400 hover:text-purple-300 text-xs font-semibold rounded-lg border border-purple-500/30 hover:border-purple-500/60 transition-all"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    Pinata ↗
+                  </a>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Enhanced Overlay with View Icon */}
+          <motion.div className="absolute inset-0 bg-gradient-to-t from-black via-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 flex items-center justify-center">
+            <motion.div
+              initial={{ scale: 0, rotate: 0 }}
+              whileHover={{ scale: 1.2, rotate: 360 }}
+              transition={{ type: "spring", stiffness: 200 }}
+            >
+              <Eye className="w-16 h-16 text-white drop-shadow-2xl" />
+            </motion.div>
+          </motion.div>
+
+          {/* Enhanced License Badge */}
+          <motion.div
+            className="absolute top-4 right-4"
+            whileHover={{ scale: 1.15, rotate: 5 }}
+            transition={{ type: "spring", stiffness: 300 }}
           >
-            {getLicenseTypeName(content.licenseType)}
-          </span>
-        </div>
+            <div
+              className={`relative px-4 py-2 rounded-full text-xs font-black border-2 ${
+                licenseColors[content.licenseType]
+              } backdrop-blur-md shadow-lg flex items-center gap-1.5`}
+            >
+              <Sparkles className="w-3 h-3 animate-pulse" />
+              <span>{getLicenseTypeName(content.licenseType)}</span>
+            </div>
+          </motion.div>
 
-        {/* Owned Badge */}
-        {isOwned && (
-          <div className="absolute top-3 left-3">
-            <span className="px-3 py-1 rounded-full text-xs font-semibold bg-green-500/20 text-green-300 border border-green-500/30 flex items-center gap-1">
-              <CheckCircle className="w-3 h-3" />
-              Owned
-            </span>
-          </div>
-        )}
-
-        {/* Inactive Overlay */}
-        {!content.isActive && (
-          <div className="absolute inset-0 bg-black/80 flex items-center justify-center">
-            <span className="px-4 py-2 bg-red-500/20 text-red-300 border border-red-500/30 rounded-lg font-semibold">
-              Inactive
-            </span>
-          </div>
-        )}
-      </div>
-
-      {/* Content Details */}
-      <div className="p-5">
-        {/* Title */}
-        <h3 className="text-lg font-bold text-white mb-2 truncate group-hover:text-purple-300 transition-colors">
-          {content.title}
-        </h3>
-
-        {/* Creator */}
-        <div className="flex items-center justify-between mb-4">
-          <div className="text-sm text-gray-400">
-            <span className="text-xs">Creator:</span>
-            <p className="font-mono text-purple-300">
-              {formatAddress(content.creator)}
-            </p>
-          </div>
-          <div className="text-right">
-            <p className="text-xs text-gray-400">Sales</p>
-            <p className="text-sm font-semibold text-white">
-              {content.totalSales.toString()}
-            </p>
-          </div>
-        </div>
-
-        {/* Price and Action */}
-        <div className="flex items-center justify-between pt-4 border-t border-gray-700">
-          <div>
-            <p className="text-xs text-gray-400">Price</p>
-            <p className="text-xl font-bold text-white">
-              {formatEther(content.price)}{" "}
-              <span className="text-sm text-purple-300">ETH</span>
-            </p>
-          </div>
-
-          <motion.button
-            whileHover={{ scale: isOwned ? 1 : 1.05 }}
-            whileTap={{ scale: isOwned ? 1 : 0.95 }}
-            onClick={handlePurchase}
-            disabled={isOwned || !content.isActive}
-            className={`px-4 py-2 rounded-lg font-semibold flex items-center gap-2 transition-all ${
-              isOwned
-                ? "bg-gradient-to-r from-blue-600 to-cyan-600 text-white cursor-default"
-                : !content.isActive
-                ? "bg-gray-700 text-gray-500 cursor-not-allowed"
-                : "bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white shadow-lg shadow-purple-500/30"
-            }`}
-          >
-            {isOwned ? (
-              <>
+          {/* Enhanced Owned Badge */}
+          {isOwned && (
+            <motion.div
+              className="absolute top-4 left-4"
+              initial={{ scale: 0 }}
+              animate={{ scale: 1 }}
+              transition={{ type: "spring", stiffness: 400 }}
+            >
+              <div className="px-4 py-2 rounded-full text-xs font-black bg-green-500/30 text-green-300 border-2 border-green-500/50 backdrop-blur-md shadow-lg shadow-green-500/50 flex items-center gap-2">
                 <CheckCircle className="w-4 h-4" />
-                Your Content
-              </>
-            ) : !content.isActive ? (
-              <>
-                <AlertCircle className="w-4 h-4" />
+                Owned
+              </div>
+            </motion.div>
+          )}
+
+          {/* Enhanced Inactive Overlay */}
+          {!content.isActive && (
+            <motion.div
+              className="absolute inset-0 bg-black/90 backdrop-blur-sm flex items-center justify-center"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+            >
+              <div className="px-6 py-3 bg-red-500/20 text-red-300 border-2 border-red-500/40 rounded-xl font-black text-lg shadow-2xl shadow-red-500/50 flex items-center gap-2">
+                <AlertCircle className="w-5 h-5" />
                 Inactive
-              </>
-            ) : (
-              <>
-                <ShoppingCart className="w-4 h-4" />
-                Buy License
-              </>
-            )}
-          </motion.button>
+              </div>
+            </motion.div>
+          )}
+        </div>
+
+        {/* Enhanced Content Details */}
+        <div className="p-6 relative z-10">
+          {/* Top Border Gradient */}
+          <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-purple-500/50 to-transparent"></div>
+
+          {/* Title with Hover Effect */}
+          <motion.h3
+            className="text-xl font-black text-white mb-3 truncate group-hover:gradient-text transition-all duration-300"
+            whileHover={{ x: 5 }}
+          >
+            {content.title}
+          </motion.h3>
+
+          {/* Creator Info with Glass Effect */}
+          <div className="flex items-center justify-between mb-5 p-3 rounded-xl glass-dark border border-purple-500/10">
+            <div className="text-sm">
+              <span className="text-xs text-gray-500 uppercase tracking-wider font-bold">
+                Creator
+              </span>
+              <p className="font-mono text-purple-300 font-semibold mt-1">
+                {formatAddress(content.creator)}
+              </p>
+            </div>
+            <div className="text-right">
+              <p className="text-xs text-gray-500 uppercase tracking-wider font-bold">
+                Sales
+              </p>
+              <motion.p
+                className="text-lg font-black gradient-text mt-1"
+                whileHover={{ scale: 1.15 }}
+              >
+                {content.totalSales.toString()}
+              </motion.p>
+            </div>
+          </div>
+
+          {/* Price and Action */}
+          <div className="flex items-center justify-between pt-5 border-t-2 border-purple-500/20">
+            <div>
+              <p className="text-xs text-gray-500 uppercase tracking-wider font-bold mb-1">
+                Price
+              </p>
+              <div className="flex items-baseline gap-2">
+                <motion.p
+                  className="text-3xl font-black text-white"
+                  whileHover={{ scale: 1.1 }}
+                >
+                  {formatEther(content.price)}
+                </motion.p>
+                <span className="text-sm text-purple-300 font-bold">ETH</span>
+              </div>
+            </div>
+
+            <motion.button
+              whileHover={{ scale: isOwned ? 1 : 1.1, y: isOwned ? 0 : -3 }}
+              whileTap={{ scale: isOwned ? 1 : 0.95 }}
+              onClick={handlePurchase}
+              disabled={isOwned || !content.isActive}
+              className={`relative px-6 py-3 rounded-xl font-black flex items-center gap-2 transition-all duration-300 overflow-hidden ${
+                isOwned
+                  ? "bg-gradient-to-r from-blue-600 to-cyan-600 text-white cursor-default shadow-lg shadow-blue-500/50"
+                  : !content.isActive
+                  ? "bg-gray-700/50 text-gray-500 cursor-not-allowed"
+                  : "bg-gradient-to-r from-purple-600 via-pink-600 to-purple-600 text-white shadow-xl hover:shadow-2xl shadow-purple-500/50 hover:shadow-purple-500/80"
+              }`}
+              style={{
+                backgroundSize: isOwned || !content.isActive ? "100%" : "200%",
+              }}
+            >
+              {isOwned ? (
+                <>
+                  <CheckCircle className="w-4 h-4" />
+                  Your Content
+                </>
+              ) : !content.isActive ? (
+                <>
+                  <AlertCircle className="w-4 h-4" />
+                  Inactive
+                </>
+              ) : (
+                <>
+                  <ShoppingCart className="w-4 h-4" />
+                  Buy License
+                </>
+              )}
+            </motion.button>
+          </div>
         </div>
       </div>
     </motion.div>

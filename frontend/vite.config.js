@@ -24,4 +24,7 @@ export default defineConfig({
       util: "util",
     },
   },
+  optimizeDeps: {
+    exclude: ["src/contracts/*.json"],
+  },
 });

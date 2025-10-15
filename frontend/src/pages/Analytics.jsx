@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   LineChart,
   Line,
@@ -17,7 +17,16 @@ import {
   Legend,
   ResponsiveContainer,
 } from "recharts";
-import { Calendar, Download } from "lucide-react";
+import {
+  Calendar,
+  Download,
+  TrendingUp,
+  DollarSign,
+  ShoppingCart,
+  Award,
+  Sparkles,
+  BarChart3,
+} from "lucide-react";
 
 const Analytics = () => {
   const [dateRange, setDateRange] = useState("30d");
@@ -65,212 +74,358 @@ const Analytics = () => {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="min-h-screen py-12 px-4 sm:px-6 lg:px-8"
+      className="min-h-screen py-12 px-4 sm:px-6 lg:px-8 relative overflow-hidden"
     >
-      <div className="container mx-auto">
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8">
-          <div>
-            <h1 className="text-4xl font-bold text-white mb-2">
-              Analytics Dashboard
-            </h1>
-            <p className="text-gray-400">
-              Track your content performance and earnings
-            </p>
-          </div>
+      {/* Animated Background */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+        <div className="absolute top-0 left-1/4 w-96 h-96 bg-blue-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-pulse"></div>
+        <div
+          className="absolute bottom-0 right-1/4 w-96 h-96 bg-purple-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-pulse"
+          style={{ animationDelay: "1s" }}
+        ></div>
+        <div
+          className="absolute top-1/2 left-1/2 w-96 h-96 bg-pink-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-pulse"
+          style={{ animationDelay: "2s" }}
+        ></div>
+      </div>
 
-          <div className="flex items-center gap-4 mt-4 sm:mt-0">
-            {/* Date Range Selector */}
-            <div className="flex items-center gap-2 bg-gray-800/50 rounded-lg p-1 border border-purple-500/20">
+      <div className="container mx-auto relative z-10">
+        {/* Enhanced Header */}
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-12">
+          <motion.div
+            initial={{ opacity: 0, x: -30 }}
+            animate={{ opacity: 1, x: 0 }}
+          >
+            <div className="flex items-center gap-4 mb-3">
+              <motion.div
+                animate={{
+                  rotate: [0, 360],
+                  scale: [1, 1.2, 1],
+                }}
+                transition={{
+                  duration: 4,
+                  repeat: Infinity,
+                }}
+                className="w-16 h-16 bg-gradient-to-br from-blue-500 to-purple-500 rounded-2xl flex items-center justify-center shadow-2xl shadow-blue-500/50"
+              >
+                <BarChart3 className="w-8 h-8 text-white" />
+              </motion.div>
+              <div>
+                <h1 className="text-5xl sm:text-6xl font-black gradient-text-alt">
+                  Analytics Dashboard
+                </h1>
+                <p className="text-xl text-gray-400 mt-1">
+                  Track your content performance and earnings
+                </p>
+              </div>
+            </div>
+          </motion.div>
+
+          <motion.div
+            className="flex items-center gap-4 mt-6 sm:mt-0"
+            initial={{ opacity: 0, x: 30 }}
+            animate={{ opacity: 1, x: 0 }}
+          >
+            {/* Enhanced Date Range Selector */}
+            <div className="flex items-center gap-2 glass-card rounded-xl p-1.5 border-2 border-purple-500/30">
               {["7d", "30d", "90d", "All"].map((range) => (
-                <button
+                <motion.button
                   key={range}
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
                   onClick={() => setDateRange(range)}
-                  className={`px-4 py-2 rounded-md transition-colors ${
+                  className={`px-5 py-2.5 rounded-lg font-bold transition-all ${
                     dateRange === range
-                      ? "bg-purple-600 text-white"
-                      : "text-gray-400 hover:text-white"
+                      ? "bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-lg"
+                      : "text-gray-400 hover:text-white hover:bg-white/5"
                   }`}
                 >
                   {range}
-                </button>
+                </motion.button>
               ))}
             </div>
 
-            {/* Export Button */}
+            {/* Enhanced Export Button */}
             <motion.button
-              whileHover={{ scale: 1.05 }}
+              whileHover={{ scale: 1.05, y: -2 }}
               whileTap={{ scale: 0.95 }}
-              className="px-4 py-2 bg-gray-800 hover:bg-gray-700 text-white rounded-lg flex items-center gap-2 border border-purple-500/20"
+              className="px-6 py-3 glass-card hover:glass text-white rounded-xl flex items-center gap-2 border-2 border-purple-500/30 font-bold shadow-lg"
             >
-              <Download className="w-4 h-4" />
+              <Download className="w-5 h-5" />
               Export
             </motion.button>
-          </div>
+          </motion.div>
         </div>
 
-        {/* Charts Grid */}
+        {/* Enhanced Charts Grid */}
         <motion.div
           variants={containerVariants}
           initial="hidden"
           animate="visible"
-          className="grid grid-cols-1 lg:grid-cols-2 gap-6"
+          className="grid grid-cols-1 lg:grid-cols-2 gap-8"
         >
-          {/* Revenue Trend */}
+          {/* Enhanced Revenue Trend */}
           <motion.div
             variants={itemVariants}
-            className="bg-gray-800/50 backdrop-blur-sm rounded-xl p-6 border border-purple-500/20"
+            whileHover={{ scale: 1.02, y: -5 }}
+            className="glass-card rounded-2xl p-8 border-2 border-blue-500/30 shadow-2xl shadow-blue-500/20 relative overflow-hidden"
           >
-            <h2 className="text-xl font-bold text-white mb-6">Revenue Trend</h2>
-            <ResponsiveContainer width="100%" height={300}>
-              <LineChart data={revenueData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
-                <XAxis dataKey="week" stroke="#9CA3AF" />
-                <YAxis stroke="#9CA3AF" />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: "#1F2937",
-                    border: "1px solid #7C3AED",
-                    borderRadius: "8px",
-                  }}
-                />
-                <Legend />
-                <Line
-                  type="monotone"
-                  dataKey="revenue"
-                  stroke="#A855F7"
-                  strokeWidth={3}
-                  dot={{ fill: "#A855F7", r: 5 }}
-                  name="Revenue (ETH)"
-                />
-              </LineChart>
-            </ResponsiveContainer>
+            <div className="absolute top-0 right-0 w-48 h-48 bg-gradient-to-bl from-blue-500/10 to-transparent rounded-full blur-3xl"></div>
+
+            <div className="relative z-10">
+              <div className="flex items-center gap-3 mb-6">
+                <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-cyan-500 rounded-xl flex items-center justify-center">
+                  <TrendingUp className="w-6 h-6 text-white" />
+                </div>
+                <div>
+                  <h2 className="text-2xl font-black text-white">
+                    Revenue Trend
+                  </h2>
+                  <p className="text-sm text-gray-400">
+                    Weekly performance overview
+                  </p>
+                </div>
+              </div>
+
+              <ResponsiveContainer width="100%" height={320}>
+                <LineChart data={revenueData}>
+                  <defs>
+                    <linearGradient id="colorRev" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#3B82F6" stopOpacity={0.8} />
+                      <stop offset="95%" stopColor="#3B82F6" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    stroke="#374151"
+                    strokeOpacity={0.3}
+                  />
+                  <XAxis
+                    dataKey="week"
+                    stroke="#9CA3AF"
+                    style={{ fontSize: "12px", fontWeight: "bold" }}
+                  />
+                  <YAxis
+                    stroke="#9CA3AF"
+                    style={{ fontSize: "12px", fontWeight: "bold" }}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: "rgba(17, 24, 39, 0.95)",
+                      border: "2px solid #3B82F6",
+                      borderRadius: "12px",
+                      backdropFilter: "blur(10px)",
+                    }}
+                  />
+                  <Legend />
+                  <Line
+                    type="monotone"
+                    dataKey="revenue"
+                    stroke="#3B82F6"
+                    strokeWidth={3}
+                    dot={{
+                      fill: "#3B82F6",
+                      r: 6,
+                      strokeWidth: 2,
+                      stroke: "#fff",
+                    }}
+                    name="Revenue (ETH)"
+                    fill="url(#colorRev)"
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
           </motion.div>
 
-          {/* License Distribution */}
+          {/* Enhanced License Distribution */}
           <motion.div
             variants={itemVariants}
-            className="bg-gray-800/50 backdrop-blur-sm rounded-xl p-6 border border-purple-500/20"
+            whileHover={{ scale: 1.02, y: -5 }}
+            className="glass-card rounded-2xl p-8 border-2 border-purple-500/30 shadow-2xl shadow-purple-500/20 relative overflow-hidden"
           >
-            <h2 className="text-xl font-bold text-white mb-6">
-              License Distribution
-            </h2>
-            <ResponsiveContainer width="100%" height={300}>
-              <PieChart>
-                <Pie
-                  data={licenseData}
-                  cx="50%"
-                  cy="50%"
-                  labelLine={false}
-                  label={({ name, percent }) =>
-                    `${name}: ${(percent * 100).toFixed(0)}%`
-                  }
-                  outerRadius={100}
-                  fill="#8884d8"
-                  dataKey="value"
-                >
-                  {licenseData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={entry.color} />
-                  ))}
-                </Pie>
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: "#1F2937",
-                    border: "1px solid #7C3AED",
-                    borderRadius: "8px",
-                  }}
-                />
-              </PieChart>
-            </ResponsiveContainer>
-          </motion.div>
+            <div className="absolute top-0 left-0 w-48 h-48 bg-gradient-to-br from-purple-500/10 to-transparent rounded-full blur-3xl"></div>
 
-          {/* Top Content */}
-          <motion.div
-            variants={itemVariants}
-            className="bg-gray-800/50 backdrop-blur-sm rounded-xl p-6 border border-purple-500/20"
-          >
-            <h2 className="text-xl font-bold text-white mb-6">
-              Top Earning Content
-            </h2>
-            <ResponsiveContainer width="100%" height={300}>
-              <BarChart data={topContentData} layout="vertical">
-                <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
-                <XAxis type="number" stroke="#9CA3AF" />
-                <YAxis
-                  dataKey="title"
-                  type="category"
-                  stroke="#9CA3AF"
-                  width={150}
-                />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: "#1F2937",
-                    border: "1px solid #7C3AED",
-                    borderRadius: "8px",
-                  }}
-                />
-                <Bar
-                  dataKey="earnings"
-                  fill="#10B981"
-                  radius={[0, 8, 8, 0]}
-                  name="Earnings (ETH)"
-                />
-              </BarChart>
-            </ResponsiveContainer>
-          </motion.div>
+            <div className="relative z-10">
+              <div className="flex items-center gap-3 mb-6">
+                <div className="w-12 h-12 bg-gradient-to-br from-purple-500 to-pink-500 rounded-xl flex items-center justify-center">
+                  <Award className="w-6 h-6 text-white" />
+                </div>
+                <div>
+                  <h2 className="text-2xl font-black text-white">
+                    License Distribution
+                  </h2>
+                  <p className="text-sm text-gray-400">By license type</p>
+                </div>
+              </div>
 
-          {/* Purchase Activity */}
-          <motion.div
-            variants={itemVariants}
-            className="bg-gray-800/50 backdrop-blur-sm rounded-xl p-6 border border-purple-500/20"
-          >
-            <h2 className="text-xl font-bold text-white mb-6">
-              Purchase Activity
-            </h2>
-            <ResponsiveContainer width="100%" height={300}>
-              <AreaChart data={activityData}>
-                <defs>
-                  <linearGradient
-                    id="colorPurchases"
-                    x1="0"
-                    y1="0"
-                    x2="0"
-                    y2="1"
+              <ResponsiveContainer width="100%" height={320}>
+                <PieChart>
+                  <Pie
+                    data={licenseData}
+                    cx="50%"
+                    cy="50%"
+                    labelLine={false}
+                    label={({ name, percent }) =>
+                      `${name}: ${(percent * 100).toFixed(0)}%`
+                    }
+                    outerRadius={110}
+                    fill="#8884d8"
+                    dataKey="value"
                   >
-                    <stop offset="5%" stopColor="#A855F7" stopOpacity={0.8} />
-                    <stop offset="95%" stopColor="#A855F7" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
-                <XAxis dataKey="day" stroke="#9CA3AF" />
-                <YAxis stroke="#9CA3AF" />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: "#1F2937",
-                    border: "1px solid #7C3AED",
-                    borderRadius: "8px",
-                  }}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="purchases"
-                  stroke="#A855F7"
-                  strokeWidth={2}
-                  fillOpacity={1}
-                  fill="url(#colorPurchases)"
-                  name="Purchases"
-                />
-              </AreaChart>
-            </ResponsiveContainer>
+                    {licenseData.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={entry.color} />
+                    ))}
+                  </Pie>
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: "rgba(17, 24, 39, 0.95)",
+                      border: "2px solid #A855F7",
+                      borderRadius: "12px",
+                      backdropFilter: "blur(10px)",
+                    }}
+                  />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+          </motion.div>
+
+          {/* Enhanced Top Content */}
+          <motion.div
+            variants={itemVariants}
+            whileHover={{ scale: 1.02, y: -5 }}
+            className="glass-card rounded-2xl p-8 border-2 border-green-500/30 shadow-2xl shadow-green-500/20 relative overflow-hidden"
+          >
+            <div className="absolute bottom-0 right-0 w-48 h-48 bg-gradient-to-tl from-green-500/10 to-transparent rounded-full blur-3xl"></div>
+
+            <div className="relative z-10">
+              <div className="flex items-center gap-3 mb-6">
+                <div className="w-12 h-12 bg-gradient-to-br from-green-500 to-emerald-500 rounded-xl flex items-center justify-center">
+                  <DollarSign className="w-6 h-6 text-white" />
+                </div>
+                <div>
+                  <h2 className="text-2xl font-black text-white">
+                    Top Earning Content
+                  </h2>
+                  <p className="text-sm text-gray-400">Best performers</p>
+                </div>
+              </div>
+
+              <ResponsiveContainer width="100%" height={320}>
+                <BarChart data={topContentData} layout="vertical">
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    stroke="#374151"
+                    strokeOpacity={0.3}
+                  />
+                  <XAxis
+                    type="number"
+                    stroke="#9CA3AF"
+                    style={{ fontSize: "12px", fontWeight: "bold" }}
+                  />
+                  <YAxis
+                    dataKey="title"
+                    type="category"
+                    stroke="#9CA3AF"
+                    width={180}
+                    style={{ fontSize: "12px", fontWeight: "bold" }}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: "rgba(17, 24, 39, 0.95)",
+                      border: "2px solid #10B981",
+                      borderRadius: "12px",
+                      backdropFilter: "blur(10px)",
+                    }}
+                  />
+                  <Bar
+                    dataKey="earnings"
+                    fill="#10B981"
+                    radius={[0, 12, 12, 0]}
+                    name="Earnings (ETH)"
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </motion.div>
+
+          {/* Enhanced Purchase Activity */}
+          <motion.div
+            variants={itemVariants}
+            whileHover={{ scale: 1.02, y: -5 }}
+            className="glass-card rounded-2xl p-8 border-2 border-pink-500/30 shadow-2xl shadow-pink-500/20 relative overflow-hidden"
+          >
+            <div className="absolute bottom-0 left-0 w-48 h-48 bg-gradient-to-tr from-pink-500/10 to-transparent rounded-full blur-3xl"></div>
+
+            <div className="relative z-10">
+              <div className="flex items-center gap-3 mb-6">
+                <div className="w-12 h-12 bg-gradient-to-br from-pink-500 to-rose-500 rounded-xl flex items-center justify-center">
+                  <ShoppingCart className="w-6 h-6 text-white" />
+                </div>
+                <div>
+                  <h2 className="text-2xl font-black text-white">
+                    Purchase Activity
+                  </h2>
+                  <p className="text-sm text-gray-400">Daily transactions</p>
+                </div>
+              </div>
+
+              <ResponsiveContainer width="100%" height={320}>
+                <AreaChart data={activityData}>
+                  <defs>
+                    <linearGradient
+                      id="colorPurchases"
+                      x1="0"
+                      y1="0"
+                      x2="0"
+                      y2="1"
+                    >
+                      <stop offset="5%" stopColor="#EC4899" stopOpacity={0.8} />
+                      <stop offset="95%" stopColor="#EC4899" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    stroke="#374151"
+                    strokeOpacity={0.3}
+                  />
+                  <XAxis
+                    dataKey="day"
+                    stroke="#9CA3AF"
+                    style={{ fontSize: "12px", fontWeight: "bold" }}
+                  />
+                  <YAxis
+                    stroke="#9CA3AF"
+                    style={{ fontSize: "12px", fontWeight: "bold" }}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: "rgba(17, 24, 39, 0.95)",
+                      border: "2px solid #EC4899",
+                      borderRadius: "12px",
+                      backdropFilter: "blur(10px)",
+                    }}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="purchases"
+                    stroke="#EC4899"
+                    strokeWidth={3}
+                    fillOpacity={1}
+                    fill="url(#colorPurchases)"
+                    name="Purchases"
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
           </motion.div>
         </motion.div>
 
-        {/* Summary Stats */}
+        {/* Enhanced Summary Stats */}
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
+          initial={{ opacity: 0, y: 30 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.4 }}
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mt-8"
+          transition={{ delay: 0.6 }}
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mt-12"
         >
           {[
             {
@@ -278,40 +433,94 @@ const Analytics = () => {
               value: "12.5 ETH",
               change: "+23%",
               positive: true,
+              icon: DollarSign,
+              color: "from-green-500 to-emerald-500",
+              glow: "shadow-green-500/50",
             },
             {
               label: "Total Sales",
               value: "156",
               change: "+18%",
               positive: true,
+              icon: ShoppingCart,
+              color: "from-blue-500 to-cyan-500",
+              glow: "shadow-blue-500/50",
             },
             {
               label: "Avg. Sale Price",
               value: "0.08 ETH",
               change: "+5%",
               positive: true,
+              icon: TrendingUp,
+              color: "from-purple-500 to-pink-500",
+              glow: "shadow-purple-500/50",
             },
             {
               label: "Conversion Rate",
               value: "3.2%",
               change: "-2%",
               positive: false,
+              icon: Award,
+              color: "from-orange-500 to-red-500",
+              glow: "shadow-orange-500/50",
             },
           ].map((stat, index) => (
-            <div
+            <motion.div
               key={index}
-              className="bg-gray-800/50 backdrop-blur-sm rounded-xl p-6 border border-purple-500/20"
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ delay: 0.7 + index * 0.1 }}
+              whileHover={{ scale: 1.05, y: -5 }}
+              className={`glass-card rounded-2xl p-6 border-2 border-purple-500/30 shadow-xl ${stat.glow} relative overflow-hidden group cursor-pointer`}
             >
-              <p className="text-gray-400 text-sm mb-2">{stat.label}</p>
-              <p className="text-3xl font-bold text-white mb-2">{stat.value}</p>
-              <p
-                className={`text-sm font-semibold ${
-                  stat.positive ? "text-green-400" : "text-red-400"
-                }`}
-              >
-                {stat.change} from last period
-              </p>
-            </div>
+              {/* Background Gradient */}
+              <div
+                className={`absolute inset-0 bg-gradient-to-br ${stat.color} opacity-0 group-hover:opacity-10 transition-opacity`}
+              ></div>
+
+              <div className="relative z-10">
+                <div className="flex items-center justify-between mb-4">
+                  <div
+                    className={`w-14 h-14 bg-gradient-to-br ${stat.color} rounded-xl flex items-center justify-center shadow-lg ${stat.glow}`}
+                  >
+                    <stat.icon className="w-7 h-7 text-white" />
+                  </div>
+                  <motion.div
+                    animate={{
+                      scale: [1, 1.1, 1],
+                    }}
+                    transition={{
+                      duration: 2,
+                      repeat: Infinity,
+                      delay: index * 0.2,
+                    }}
+                  >
+                    <Sparkles className="w-5 h-5 text-yellow-400" />
+                  </motion.div>
+                </div>
+
+                <p className="text-gray-400 text-sm mb-2 font-semibold uppercase tracking-wider">
+                  {stat.label}
+                </p>
+                <p className="text-4xl font-black text-white mb-3 gradient-text">
+                  {stat.value}
+                </p>
+                <div className="flex items-center gap-2">
+                  <div
+                    className={`px-3 py-1 rounded-full text-sm font-bold ${
+                      stat.positive
+                        ? "bg-green-500/20 text-green-400"
+                        : "bg-red-500/20 text-red-400"
+                    }`}
+                  >
+                    {stat.change}
+                  </div>
+                  <span className="text-xs text-gray-500">
+                    from last period
+                  </span>
+                </div>
+              </div>
+            </motion.div>
           ))}
         </motion.div>
       </div>
