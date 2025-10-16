@@ -31,6 +31,14 @@ import MintNFT from "./pages/MintNFT";
 import Reviews from "./pages/Reviews";
 import Verification from "./pages/Verification";
 
+// Learn Pages
+import LearnHome from "./pages/learn/index";
+import BlockchainBasics from "./pages/learn/BlockchainBasics";
+import TransactionLifecycle from "./pages/learn/TransactionLifecycle";
+import SmartContractsExecution from "./pages/learn/SmartContractsExecution";
+import NetworkConsensus from "./pages/learn/NetworkConsensus";
+import BlockchainVisualization from "./pages/learn/BlockchainVisualization";
+
 function AnimatedRoutes() {
   const location = useLocation();
 
@@ -99,6 +107,23 @@ function AnimatedRoutes() {
         <Route path="/create-profile" element={<CreateProfile />} />
         <Route path="/reviews/:contentId" element={<Reviews />} />
         <Route path="/verification" element={<Verification />} />
+
+        {/* Learn/Educational Routes */}
+        <Route path="/learn" element={<LearnHome />} />
+        <Route path="/learn/blockchain-basics" element={<BlockchainBasics />} />
+        <Route
+          path="/learn/transaction-lifecycle"
+          element={<TransactionLifecycle />}
+        />
+        <Route
+          path="/learn/smart-contracts"
+          element={<SmartContractsExecution />}
+        />
+        <Route path="/learn/network-consensus" element={<NetworkConsensus />} />
+        <Route
+          path="/learn/blockchain-visualization"
+          element={<BlockchainVisualization />}
+        />
       </Routes>
     </AnimatePresence>
   );

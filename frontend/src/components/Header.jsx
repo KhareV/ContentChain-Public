@@ -63,6 +63,19 @@ const Header = () => {
     { name: "Transactions", path: "/transactions" },
   ];
 
+  const learnLinks = [
+    { name: "Blockchain Basics", path: "/learn/blockchain-basics" },
+    { name: "Transaction Lifecycle", path: "/learn/transaction-lifecycle" },
+    { name: "Smart Contracts", path: "/learn/smart-contracts" },
+    { name: "Network & Consensus", path: "/learn/network-consensus" },
+    {
+      name: "🎯 Interactive Simulation",
+      path: "/learn/blockchain-visualization",
+    },
+  ];
+
+  const [learnMenuOpen, setLearnMenuOpen] = useState(false);
+
   const isActive = (path) => location.pathname === path;
 
   return (
@@ -170,6 +183,58 @@ const Header = () => {
                 </motion.div>
               </Link>
             ))}
+
+            {/* Learn Dropdown */}
+            <div className="relative">
+              <Link to="/learn">
+                <motion.button
+                  onMouseEnter={() => setLearnMenuOpen(true)}
+                  className="px-5 py-2.5 text-sm font-bold text-gray-300 hover:text-white transition-all duration-300 rounded-xl relative"
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                >
+                  Learn 📚
+                  <motion.div className="absolute inset-0 bg-white/5 rounded-xl -z-10 opacity-0 hover:opacity-100 transition-opacity" />
+                </motion.button>
+              </Link>
+
+              <AnimatePresence>
+                {learnMenuOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: 10 }}
+                    onMouseLeave={() => setLearnMenuOpen(false)}
+                    className="absolute top-full right-0 mt-2 w-64 bg-gray-900/98 backdrop-blur-xl border border-purple-500/30 rounded-2xl shadow-2xl shadow-purple-500/20 overflow-hidden z-50"
+                  >
+                    <div className="p-2">
+                      {learnLinks.map((link, index) => (
+                        <Link
+                          key={link.path}
+                          to={link.path}
+                          onClick={() => setLearnMenuOpen(false)}
+                          className="block"
+                        >
+                          <motion.div
+                            initial={{ opacity: 0, x: -10 }}
+                            animate={{ opacity: 1, x: 0 }}
+                            transition={{ delay: index * 0.05 }}
+                            className={`px-4 py-3 rounded-xl transition-all ${
+                              isActive(link.path)
+                                ? "bg-gradient-to-r from-purple-600 to-blue-600 text-white"
+                                : "text-gray-300 hover:bg-purple-800/30 hover:text-white"
+                            }`}
+                            whileHover={{ x: 4 }}
+                          >
+                            {link.name}
+                          </motion.div>
+                        </Link>
+                      ))}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
           </div>
 
           {/* Enhanced Connect Button Container */}
@@ -366,6 +431,33 @@ const Header = () => {
                     </Link>
                   </motion.div>
                 ))}
+
+                {/* Learn Section for Mobile */}
+                <div className="px-5 pt-4 mt-4 border-t border-purple-500/20">
+                  <p className="text-xs text-purple-300 font-bold uppercase tracking-wider mb-2">
+                    📚 Learn Blockchain
+                  </p>
+                  {learnLinks.map((link, index) => (
+                    <motion.div
+                      key={link.path}
+                      initial={{ opacity: 0, x: -20 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ delay: (navLinks.length + index) * 0.1 }}
+                    >
+                      <Link
+                        to={link.path}
+                        onClick={() => setMobileMenuOpen(false)}
+                        className={`block px-4 py-2.5 rounded-xl font-semibold transition-all text-sm ${
+                          isActive(link.path)
+                            ? "bg-gradient-to-r from-blue-600 to-purple-600 text-white"
+                            : "text-gray-400 hover:bg-purple-800/20 hover:text-white"
+                        }`}
+                      >
+                        {link.name}
+                      </Link>
+                    </motion.div>
+                  ))}
+                </div>
 
                 {/* Profile Links for Mobile - Show if connected and has profile */}
                 {isConnected && hasProfile && (
