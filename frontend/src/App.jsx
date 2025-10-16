@@ -12,6 +12,9 @@ import Header from "./components/Header";
 import Footer from "./components/Footer";
 import NotificationContainer from "./components/NotificationContainer";
 
+// Hooks
+import { useContentCategories } from "./hooks/useContentCategories";
+
 // Pages
 import Home from "./pages/Home";
 import Marketplace from "./pages/Marketplace";
@@ -23,6 +26,9 @@ import TransactionHistory from "./pages/TransactionHistory";
 
 function AnimatedRoutes() {
   const location = useLocation();
+
+  // Sync content categories
+  useContentCategories();
 
   return (
     <AnimatePresence mode="wait">

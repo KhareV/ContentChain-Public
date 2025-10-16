@@ -9,6 +9,170 @@ export const IPFS_GATEWAYS = [
 // Primary gateway (can be changed to dedicated Pinata gateway)
 export const PINATA_GATEWAY = IPFS_GATEWAYS[0];
 
+// Content Categories with icons and colors
+export const CONTENT_CATEGORIES = [
+  {
+    id: "all",
+    name: "All Categories",
+    icon: "Grid",
+    color: "purple",
+    bgColor: "bg-purple-500/20",
+    textColor: "text-purple-300",
+    borderColor: "border-purple-500/30",
+    gradient: "from-purple-500 to-pink-500",
+  },
+  {
+    id: "music",
+    name: "Music",
+    icon: "Music",
+    color: "pink",
+    bgColor: "bg-pink-500/20",
+    textColor: "text-pink-300",
+    borderColor: "border-pink-500/30",
+    gradient: "from-pink-500 to-rose-500",
+  },
+  {
+    id: "video",
+    name: "Video",
+    icon: "Video",
+    color: "red",
+    bgColor: "bg-red-500/20",
+    textColor: "text-red-300",
+    borderColor: "border-red-500/30",
+    gradient: "from-red-500 to-orange-500",
+  },
+  {
+    id: "images",
+    name: "Images",
+    icon: "Image",
+    color: "yellow",
+    bgColor: "bg-yellow-500/20",
+    textColor: "text-yellow-300",
+    borderColor: "border-yellow-500/30",
+    gradient: "from-yellow-500 to-amber-500",
+  },
+  {
+    id: "documents",
+    name: "Documents",
+    icon: "FileText",
+    color: "blue",
+    bgColor: "bg-blue-500/20",
+    textColor: "text-blue-300",
+    borderColor: "border-blue-500/30",
+    gradient: "from-blue-500 to-cyan-500",
+  },
+  {
+    id: "3d-models",
+    name: "3D Models",
+    icon: "Box",
+    color: "cyan",
+    bgColor: "bg-cyan-500/20",
+    textColor: "text-cyan-300",
+    borderColor: "border-cyan-500/30",
+    gradient: "from-cyan-500 to-teal-500",
+  },
+  {
+    id: "code",
+    name: "Code",
+    icon: "Code",
+    color: "green",
+    bgColor: "bg-green-500/20",
+    textColor: "text-green-300",
+    borderColor: "border-green-500/30",
+    gradient: "from-green-500 to-emerald-500",
+  },
+  {
+    id: "art",
+    name: "Digital Art",
+    icon: "Palette",
+    color: "indigo",
+    bgColor: "bg-indigo-500/20",
+    textColor: "text-indigo-300",
+    borderColor: "border-indigo-500/30",
+    gradient: "from-indigo-500 to-purple-500",
+  },
+  {
+    id: "templates",
+    name: "Templates",
+    icon: "Layout",
+    color: "violet",
+    bgColor: "bg-violet-500/20",
+    textColor: "text-violet-300",
+    borderColor: "border-violet-500/30",
+    gradient: "from-violet-500 to-fuchsia-500",
+  },
+  {
+    id: "other",
+    name: "Other",
+    icon: "Folder",
+    color: "gray",
+    bgColor: "bg-gray-500/20",
+    textColor: "text-gray-300",
+    borderColor: "border-gray-500/30",
+    gradient: "from-gray-500 to-slate-500",
+  },
+];
+
+// Content Tags for filtering and organization
+export const CONTENT_TAGS = [
+  // Quality & Style
+  "HD",
+  "4K",
+  "Premium",
+  "Minimalist",
+  "Abstract",
+  "Realistic",
+  "Vintage",
+  "Modern",
+
+  // License Related
+  "Royalty Free",
+  "Attribution Required",
+  "Commercial Friendly",
+
+  // Content Type Specific
+  "Tutorial",
+  "Template",
+  "Stock",
+  "Original",
+  "Remix",
+  "Sample",
+
+  // Media Specific
+  "Animated",
+  "Static",
+  "Looped",
+  "Background",
+  "Icon Set",
+  "UI Kit",
+
+  // Genre/Theme
+  "Nature",
+  "Technology",
+  "Business",
+  "Education",
+  "Entertainment",
+  "Gaming",
+  "Fashion",
+  "Food",
+  "Travel",
+  "Sports",
+
+  // Technical
+  "Editable",
+  "Layered",
+  "Vector",
+  "Raster",
+  "Open Source",
+
+  // Other
+  "Trending",
+  "New",
+  "Featured",
+  "Popular",
+  "Exclusive",
+];
+
 // License Types with colors and descriptions
 export const LICENSE_TYPES = [
   {

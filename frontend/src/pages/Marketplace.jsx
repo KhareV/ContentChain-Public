@@ -10,6 +10,16 @@ import {
   List,
   DollarSign,
   Calendar,
+  Music,
+  Video,
+  Image as ImageIcon,
+  FileText,
+  Box,
+  Code,
+  Palette,
+  Layout,
+  Folder,
+  Tag,
 } from "lucide-react";
 import {
   useAccount,
@@ -19,12 +29,14 @@ import {
 } from "wagmi";
 import ContentCard from "../components/ContentCard";
 import { CONTRACT_ADDRESS, CONTRACT_ABI } from "../utils/contract";
+import { CONTENT_CATEGORIES } from "../utils/constants";
 
 const Marketplace = () => {
   const { address } = useAccount();
   const [searchQuery, setSearchQuery] = useState("");
   const [creatorSearch, setCreatorSearch] = useState("");
   const [licenseFilter, setLicenseFilter] = useState("all");
+  const [categoryFilter, setCategoryFilter] = useState("all");
   const [sortBy, setSortBy] = useState("newest");
   const [priceRange, setPriceRange] = useState({ min: "", max: "" });
   const [dateFilter, setDateFilter] = useState("all"); // all, today, week, month
@@ -34,6 +46,20 @@ const Marketplace = () => {
   const itemsPerPage = 12;
   const { scrollY } = useScroll();
   const headerY = useTransform(scrollY, [0, 100], [0, -20]);
+
+  // Category icon mapping
+  const categoryIcons = {
+    all: Grid,
+    music: Music,
+    video: Video,
+    images: ImageIcon,
+    documents: FileText,
+    "3d-models": Box,
+    code: Code,
+    art: Palette,
+    templates: Layout,
+    other: Folder,
+  };
 
   // Fetch all active content
   const {
@@ -80,6 +106,18 @@ const Marketplace = () => {
       filtered = filtered.filter((content) =>
         content.creator.toLowerCase().includes(creatorSearch.toLowerCase())
       );
+    }
+
+    // Category filter (check metadata from IPFS or local storage)
+    if (categoryFilter !== "all") {
+      filtered = filtered.filter((content) => {
+        // Get category from metadata (stored in localStorage or fetched from IPFS)
+        const category =
+          localStorage.getItem(`content_${content.id}_category`) ||
+          content.category ||
+          "other";
+        return category === categoryFilter;
+      });
     }
 
     // License type filter
@@ -138,6 +176,7 @@ const Marketplace = () => {
     allContent,
     searchQuery,
     creatorSearch,
+    categoryFilter,
     licenseFilter,
     priceRange,
     dateFilter,
@@ -271,6 +310,53 @@ const Marketplace = () => {
               </motion.div>
             ))}
           </motion.div>
+        </motion.div>
+
+        {/* Category Filter Pills */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.5 }}
+          className="mb-8"
+        >
+          <div className="flex items-center gap-3 mb-4">
+            <Tag className="w-5 h-5 text-purple-400" />
+            <h3 className="text-lg font-bold text-white">Browse by Category</h3>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            {CONTENT_CATEGORIES.map((category, index) => {
+              const IconComponent = categoryIcons[category.id];
+              return (
+                <motion.button
+                  key={category.id}
+                  initial={{ opacity: 0, scale: 0.8 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ delay: 0.6 + index * 0.05 }}
+                  whileHover={{ scale: 1.05, y: -2 }}
+                  whileTap={{ scale: 0.95 }}
+                  onClick={() => {
+                    setCategoryFilter(category.id);
+                    setCurrentPage(1);
+                  }}
+                  className={`px-5 py-3 rounded-xl font-bold transition-all flex items-center gap-2 ${
+                    categoryFilter === category.id
+                      ? `bg-gradient-to-r ${category.gradient} text-white shadow-lg shadow-${category.color}-500/50 border-2 border-transparent`
+                      : "glass-card text-gray-300 hover:text-white border-2 border-purple-500/20 hover:border-purple-500/40"
+                  }`}
+                >
+                  {IconComponent && <IconComponent className="w-4 h-4" />}
+                  <span>{category.name}</span>
+                  {categoryFilter === category.id && (
+                    <motion.div
+                      initial={{ scale: 0 }}
+                      animate={{ scale: 1 }}
+                      className="w-2 h-2 bg-white rounded-full"
+                    />
+                  )}
+                </motion.button>
+              );
+            })}
+          </div>
         </motion.div>
 
         {/* Enhanced Filters and Search */}
@@ -408,6 +494,7 @@ const Marketplace = () => {
                   onClick={() => {
                     setSearchQuery("");
                     setCreatorSearch("");
+                    setCategoryFilter("all");
                     setLicenseFilter("all");
                     setPriceRange({ min: "", max: "" });
                     setDateFilter("all");
@@ -529,17 +616,22 @@ const Marketplace = () => {
               No content found
             </h3>
             <p className="text-xl text-gray-400 mb-8">
-              {searchQuery || licenseFilter !== "all"
+              {searchQuery ||
+              licenseFilter !== "all" ||
+              categoryFilter !== "all"
                 ? "Try adjusting your filters"
                 : "Be the first to upload content!"}
             </p>
-            {(searchQuery || licenseFilter !== "all") && (
+            {(searchQuery ||
+              licenseFilter !== "all" ||
+              categoryFilter !== "all") && (
               <motion.button
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
                 onClick={() => {
                   setSearchQuery("");
                   setLicenseFilter("all");
+                  setCategoryFilter("all");
                 }}
                 className="btn-primary"
               >

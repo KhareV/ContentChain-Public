@@ -7,11 +7,22 @@ import {
   Loader,
   CheckCircle,
   AlertCircle,
+  Music,
+  Video,
+  FileText,
+  Box,
+  Code,
+  Palette,
+  Layout,
+  Folder,
+  Tag,
+  Plus,
 } from "lucide-react";
 import { useContractWrite, useWaitForTransaction, useAccount } from "wagmi";
 import { parseEther } from "viem";
 import { usePinata } from "../hooks/usePinata";
 import { CONTRACT_ADDRESS, CONTRACT_ABI } from "../utils/contract";
+import { CONTENT_CATEGORIES, CONTENT_TAGS } from "../utils/constants";
 
 const UploadModal = ({ isOpen, onClose }) => {
   const [formData, setFormData] = useState({
@@ -19,12 +30,28 @@ const UploadModal = ({ isOpen, onClose }) => {
     description: "",
     price: "",
     licenseType: "0",
+    category: "other",
+    tags: [],
   });
   const [file, setFile] = useState(null);
   const [filePreview, setFilePreview] = useState(null);
   const [uploadStep, setUploadStep] = useState("form"); // form, ipfs, blockchain, success, error
+  const [showTagDropdown, setShowTagDropdown] = useState(false);
 
   const { address } = useAccount(); // Get wallet address
+
+  // Category icon mapping
+  const categoryIcons = {
+    music: Music,
+    video: Video,
+    images: ImageIcon,
+    documents: FileText,
+    "3d-models": Box,
+    code: Code,
+    art: Palette,
+    templates: Layout,
+    other: Folder,
+  };
 
   const {
     uploadToPinata,
@@ -91,6 +118,24 @@ const UploadModal = ({ isOpen, onClose }) => {
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
+  // Handle tag selection
+  const toggleTag = (tag) => {
+    setFormData((prev) => {
+      const tags = prev.tags.includes(tag)
+        ? prev.tags.filter((t) => t !== tag)
+        : [...prev.tags, tag];
+      return { ...prev, tags };
+    });
+  };
+
+  // Remove tag
+  const removeTag = (tagToRemove) => {
+    setFormData((prev) => ({
+      ...prev,
+      tags: prev.tags.filter((tag) => tag !== tagToRemove),
+    }));
+  };
+
   // Handle form submission
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -114,6 +159,8 @@ const UploadModal = ({ isOpen, onClose }) => {
         description: formData.description,
         creator: address, // Add wallet address as creator
         licenseType: formData.licenseType,
+        category: formData.category, // Add category to metadata
+        tags: formData.tags, // Add tags to metadata
       };
 
       const { ipfsHash, metadataHash } = await uploadToPinata(file, metadata);
@@ -142,13 +189,27 @@ const UploadModal = ({ isOpen, onClose }) => {
 
   // Monitor transaction status
   React.useEffect(() => {
-    if (isTxSuccess) {
+    if (isTxSuccess && txData?.hash) {
+      // Save category to localStorage for the uploaded content
+      // We'll use the transaction receipt to get the content ID
+      // For now, we'll save it with a timestamp-based key
+      const timestamp = Date.now();
+      localStorage.setItem(
+        `pending_category_${timestamp}`,
+        JSON.stringify({
+          category: formData.category,
+          tags: formData.tags,
+          title: formData.title,
+          txHash: txData.hash,
+        })
+      );
+
       setUploadStep("success");
       setTimeout(() => {
         handleClose();
       }, 3000);
     }
-  }, [isTxSuccess]);
+  }, [isTxSuccess, txData, formData]);
 
   // Reset and close modal
   const handleClose = () => {
@@ -157,10 +218,13 @@ const UploadModal = ({ isOpen, onClose }) => {
       description: "",
       price: "",
       licenseType: "0",
+      category: "other",
+      tags: [],
     });
     setFile(null);
     setFilePreview(null);
     setUploadStep("form");
+    setShowTagDropdown(false);
     onClose();
   };
 
@@ -304,6 +368,145 @@ const UploadModal = ({ isOpen, onClose }) => {
                       <option value="2">Exclusive Rights</option>
                     </select>
                   </div>
+                </div>
+
+                {/* Category Selection */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-300 mb-3">
+                    Category *
+                  </label>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    {CONTENT_CATEGORIES.filter((cat) => cat.id !== "all").map(
+                      (category) => {
+                        const IconComponent = categoryIcons[category.id];
+                        return (
+                          <motion.button
+                            key={category.id}
+                            type="button"
+                            whileHover={{ scale: 1.05 }}
+                            whileTap={{ scale: 0.95 }}
+                            onClick={() =>
+                              setFormData({
+                                ...formData,
+                                category: category.id,
+                              })
+                            }
+                            className={`p-4 rounded-xl border-2 transition-all ${
+                              formData.category === category.id
+                                ? `bg-gradient-to-br ${category.gradient} border-transparent text-white shadow-lg`
+                                : "bg-gray-800/50 border-purple-500/20 text-gray-400 hover:border-purple-500/40"
+                            }`}
+                          >
+                            <div className="flex flex-col items-center gap-2">
+                              {IconComponent && (
+                                <IconComponent className="w-6 h-6" />
+                              )}
+                              <span className="text-xs font-bold">
+                                {category.name}
+                              </span>
+                            </div>
+                          </motion.button>
+                        );
+                      }
+                    )}
+                  </div>
+                </div>
+
+                {/* Tags Selection */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-300 mb-2">
+                    Tags (Optional)
+                  </label>
+
+                  {/* Selected Tags Display */}
+                  {formData.tags.length > 0 && (
+                    <div className="flex flex-wrap gap-2 mb-3 p-3 bg-gray-800/50 rounded-lg border border-purple-500/20">
+                      {formData.tags.map((tag) => (
+                        <motion.div
+                          key={tag}
+                          initial={{ scale: 0 }}
+                          animate={{ scale: 1 }}
+                          exit={{ scale: 0 }}
+                          className="px-3 py-1.5 bg-gradient-to-r from-purple-600 to-pink-600 text-white text-xs font-bold rounded-full flex items-center gap-2 shadow-lg"
+                        >
+                          <Tag className="w-3 h-3" />
+                          <span>{tag}</span>
+                          <button
+                            type="button"
+                            onClick={() => removeTag(tag)}
+                            className="hover:bg-white/20 rounded-full p-0.5 transition-colors"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </motion.div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Tag Dropdown */}
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setShowTagDropdown(!showTagDropdown)}
+                      className="w-full px-4 py-3 bg-gray-800/50 border border-purple-500/20 rounded-lg text-left text-gray-400 hover:border-purple-500/40 transition-colors flex items-center justify-between"
+                    >
+                      <span className="flex items-center gap-2">
+                        <Plus className="w-4 h-4" />
+                        {formData.tags.length === 0
+                          ? "Select tags..."
+                          : `${formData.tags.length} tag${
+                              formData.tags.length > 1 ? "s" : ""
+                            } selected`}
+                      </span>
+                      <motion.div
+                        animate={{ rotate: showTagDropdown ? 180 : 0 }}
+                        transition={{ duration: 0.2 }}
+                      >
+                        <X className="w-4 h-4" />
+                      </motion.div>
+                    </button>
+
+                    {/* Tag Dropdown Menu */}
+                    <AnimatePresence>
+                      {showTagDropdown && (
+                        <motion.div
+                          initial={{ opacity: 0, y: -10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -10 }}
+                          className="absolute z-50 w-full mt-2 bg-gray-800 border border-purple-500/30 rounded-lg shadow-2xl max-h-64 overflow-y-auto"
+                        >
+                          <div className="p-2">
+                            <div className="grid grid-cols-2 gap-2">
+                              {CONTENT_TAGS.map((tag) => (
+                                <button
+                                  key={tag}
+                                  type="button"
+                                  onClick={() => toggleTag(tag)}
+                                  className={`px-3 py-2 rounded-lg text-xs font-bold text-left transition-all ${
+                                    formData.tags.includes(tag)
+                                      ? "bg-gradient-to-r from-purple-600 to-pink-600 text-white shadow-lg"
+                                      : "bg-gray-700/50 text-gray-300 hover:bg-gray-700 hover:text-white"
+                                  }`}
+                                >
+                                  <div className="flex items-center gap-2">
+                                    {formData.tags.includes(tag) && (
+                                      <CheckCircle className="w-3 h-3" />
+                                    )}
+                                    <span>{tag}</span>
+                                  </div>
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+
+                  <p className="text-xs text-gray-500 mt-2">
+                    Select relevant tags to help users discover your content
+                    (max 5 recommended)
+                  </p>
                 </div>
 
                 {/* Submit Button */}

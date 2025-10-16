@@ -6,18 +6,51 @@ import {
   Eye,
   AlertCircle,
   Sparkles,
+  Music,
+  Video,
+  Image as ImageIcon,
+  FileText,
+  Box,
+  Code,
+  Palette,
+  Layout,
+  Folder,
 } from "lucide-react";
 import {
   formatEther,
   formatAddress,
   getLicenseTypeName,
 } from "../utils/formatters";
-import { IPFS_GATEWAYS } from "../utils/constants";
+import { IPFS_GATEWAYS, CONTENT_CATEGORIES } from "../utils/constants";
 
 const ContentCard = ({ content, onPurchase, isOwned = false }) => {
   const [imageError, setImageError] = useState(false);
   const [imageLoading, setImageLoading] = useState(true);
   const [gatewayIndex, setGatewayIndex] = useState(0);
+
+  // Get category from localStorage or default to 'other'
+  const category =
+    localStorage.getItem(`content_${content.id}_category`) ||
+    content.category ||
+    "other";
+  const categoryData =
+    CONTENT_CATEGORIES.find((cat) => cat.id === category) ||
+    CONTENT_CATEGORIES.find((cat) => cat.id === "other");
+
+  // Category icon mapping
+  const categoryIcons = {
+    music: Music,
+    video: Video,
+    images: ImageIcon,
+    documents: FileText,
+    "3d-models": Box,
+    code: Code,
+    art: Palette,
+    templates: Layout,
+    other: Folder,
+  };
+
+  const CategoryIcon = categoryIcons[category] || Folder;
 
   // 3D Tilt Effect
   const x = useMotionValue(0);
@@ -215,6 +248,22 @@ const ContentCard = ({ content, onPurchase, isOwned = false }) => {
               </div>
             </motion.div>
           )}
+
+          {/* Category Badge */}
+          <motion.div
+            className="absolute bottom-4 left-4"
+            initial={{ scale: 0, x: -20 }}
+            animate={{ scale: 1, x: 0 }}
+            transition={{ type: "spring", stiffness: 400, delay: 0.1 }}
+            whileHover={{ scale: 1.1 }}
+          >
+            <div
+              className={`px-3 py-1.5 rounded-full text-xs font-bold ${categoryData?.bgColor} ${categoryData?.textColor} border-2 ${categoryData?.borderColor} backdrop-blur-md shadow-lg flex items-center gap-1.5`}
+            >
+              <CategoryIcon className="w-3 h-3" />
+              <span>{categoryData?.name}</span>
+            </div>
+          </motion.div>
 
           {/* Enhanced Inactive Overlay */}
           {!content.isActive && (
