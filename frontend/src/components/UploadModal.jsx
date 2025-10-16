@@ -21,6 +21,8 @@ import {
 import { useContractWrite, useWaitForTransaction, useAccount } from "wagmi";
 import { parseEther } from "viem";
 import { usePinata } from "../hooks/usePinata";
+import { useMintContentNFT } from "../hooks/useContentNFT";
+import { useRegisterContent } from "../hooks/useLicenseManager";
 import { CONTRACT_ADDRESS, CONTRACT_ABI } from "../utils/contract";
 import { CONTENT_CATEGORIES, CONTENT_TAGS } from "../utils/constants";
 
@@ -35,8 +37,13 @@ const UploadModal = ({ isOpen, onClose }) => {
   });
   const [file, setFile] = useState(null);
   const [filePreview, setFilePreview] = useState(null);
-  const [uploadStep, setUploadStep] = useState("form"); // form, ipfs, blockchain, success, error
+  const [uploadStep, setUploadStep] = useState("form"); // form, ipfs, minting, registering, blockchain, success, error
   const [showTagDropdown, setShowTagDropdown] = useState(false);
+  const [ipfsHashes, setIpfsHashes] = useState({
+    ipfsHash: "",
+    metadataHash: "",
+  });
+  const [mintedTokenId, setMintedTokenId] = useState(null);
 
   const { address } = useAccount(); // Get wallet address
 
@@ -59,7 +66,23 @@ const UploadModal = ({ isOpen, onClose }) => {
     error: ipfsError,
   } = usePinata();
 
-  // Contract write for uploading content
+  // NFT Minting
+  const {
+    mintContent,
+    data: mintData,
+    isLoading: isMintLoading,
+    isSuccess: isMintSuccess,
+  } = useMintContentNFT();
+
+  // License Manager Registration
+  const {
+    registerContent,
+    data: registerData,
+    isLoading: isRegisterLoading,
+    isSuccess: isRegisterSuccess,
+  } = useRegisterContent();
+
+  // Contract write for uploading content to marketplace
   const { write: uploadContent, data: txData } = useContractWrite({
     address: CONTRACT_ADDRESS,
     abi: CONTRACT_ABI,
@@ -157,10 +180,10 @@ const UploadModal = ({ isOpen, onClose }) => {
       const metadata = {
         title: formData.title,
         description: formData.description,
-        creator: address, // Add wallet address as creator
+        creator: address,
         licenseType: formData.licenseType,
-        category: formData.category, // Add category to metadata
-        tags: formData.tags, // Add tags to metadata
+        category: formData.category,
+        tags: formData.tags,
       };
 
       const { ipfsHash, metadataHash } = await uploadToPinata(file, metadata);
@@ -169,16 +192,21 @@ const UploadModal = ({ isOpen, onClose }) => {
         throw new Error("Failed to upload to IPFS");
       }
 
-      // Step 2: Upload to blockchain
-      setUploadStep("blockchain");
+      // Store IPFS hashes for later steps
+      setIpfsHashes({ ipfsHash, metadataHash });
 
-      uploadContent({
+      // Step 2: Mint NFT
+      setUploadStep("minting");
+
+      // Mint NFT with all required parameters:
+      // contentHash, metadataURI, price, category, royaltyPercentage
+      mintContent({
         args: [
-          ipfsHash,
-          metadataHash,
-          formData.title,
-          parseEther(formData.price),
-          parseInt(formData.licenseType),
+          ipfsHash, // contentHash
+          metadataHash, // metadataURI
+          parseEther(formData.price), // price
+          formData.category, // category
+          500, // royaltyPercentage (5% = 500 basis points)
         ],
       });
     } catch (error) {
@@ -187,12 +215,63 @@ const UploadModal = ({ isOpen, onClose }) => {
     }
   };
 
+  // Monitor NFT minting status
+  React.useEffect(() => {
+    if (isMintSuccess && mintData?.hash) {
+      // Extract token ID from mint transaction (assuming it's emitted in events)
+      // For now, we'll proceed to register with LicenseManager
+      console.log("NFT Minted successfully!", mintData.hash);
+
+      // Step 3: Register content with LicenseManager
+      setUploadStep("registering");
+
+      // Calculate prices for different license tiers based on the base price
+      const basePrice = parseEther(formData.price);
+      const perpetualPrice = basePrice; // Full price for perpetual
+      const oneYearPrice = (basePrice * 80n) / 100n; // 80% of base price
+      const sixMonthPrice = (basePrice * 60n) / 100n; // 60% of base price
+      const threeMonthPrice = (basePrice * 40n) / 100n; // 40% of base price
+      const oneMonthPrice = (basePrice * 20n) / 100n; // 20% of base price
+
+      // We need to generate a content ID - for now use timestamp + random
+      const contentId = BigInt(Date.now() + Math.floor(Math.random() * 1000));
+
+      registerContent({
+        args: [
+          contentId,
+          address, // creator address
+          perpetualPrice,
+          oneMonthPrice,
+          threeMonthPrice,
+          sixMonthPrice,
+          oneYearPrice,
+        ],
+      });
+    }
+  }, [isMintSuccess, mintData, ipfsHashes, formData, address]); // Monitor License Manager registration status
+  React.useEffect(() => {
+    if (isRegisterSuccess && registerData?.hash) {
+      console.log("Content registered with LicenseManager!", registerData.hash);
+
+      // Step 4: Upload to marketplace (original contract)
+      setUploadStep("blockchain");
+
+      uploadContent({
+        args: [
+          ipfsHashes.ipfsHash,
+          ipfsHashes.metadataHash,
+          formData.title,
+          parseEther(formData.price),
+          parseInt(formData.licenseType),
+        ],
+      });
+    }
+  }, [isRegisterSuccess, registerData, ipfsHashes, formData]);
+
   // Monitor transaction status
   React.useEffect(() => {
     if (isTxSuccess && txData?.hash) {
       // Save category to localStorage for the uploaded content
-      // We'll use the transaction receipt to get the content ID
-      // For now, we'll save it with a timestamp-based key
       const timestamp = Date.now();
       localStorage.setItem(
         `pending_category_${timestamp}`,
@@ -201,6 +280,9 @@ const UploadModal = ({ isOpen, onClose }) => {
           tags: formData.tags,
           title: formData.title,
           txHash: txData.hash,
+          nftMinted: true,
+          mintTxHash: mintData?.hash,
+          registerTxHash: registerData?.hash,
         })
       );
 
@@ -209,7 +291,7 @@ const UploadModal = ({ isOpen, onClose }) => {
         handleClose();
       }, 3000);
     }
-  }, [isTxSuccess, txData, formData]);
+  }, [isTxSuccess, txData, formData, mintData, registerData]);
 
   // Reset and close modal
   const handleClose = () => {
@@ -531,6 +613,41 @@ const UploadModal = ({ isOpen, onClose }) => {
                 <p className="text-gray-400">
                   Please wait while we upload your content...
                 </p>
+                <div className="mt-4 text-sm text-gray-500">Step 1 of 4</div>
+              </div>
+            )}
+
+            {/* NFT Minting Progress */}
+            {uploadStep === "minting" && (
+              <div className="text-center py-12">
+                <Loader className="w-16 h-16 text-blue-400 animate-spin mx-auto mb-4" />
+                <h3 className="text-xl font-bold text-white mb-2">
+                  Minting NFT
+                </h3>
+                <p className="text-gray-400">
+                  Creating your content NFT on the blockchain...
+                </p>
+                <p className="text-sm text-purple-400 mt-2">
+                  Confirm the transaction in your wallet
+                </p>
+                <div className="mt-4 text-sm text-gray-500">Step 2 of 4</div>
+              </div>
+            )}
+
+            {/* License Registration Progress */}
+            {uploadStep === "registering" && (
+              <div className="text-center py-12">
+                <Loader className="w-16 h-16 text-green-400 animate-spin mx-auto mb-4" />
+                <h3 className="text-xl font-bold text-white mb-2">
+                  Registering License
+                </h3>
+                <p className="text-gray-400">
+                  Registering your content with the License Manager...
+                </p>
+                <p className="text-sm text-purple-400 mt-2">
+                  Confirm the transaction in your wallet
+                </p>
+                <div className="mt-4 text-sm text-gray-500">Step 3 of 4</div>
               </div>
             )}
 
@@ -539,11 +656,15 @@ const UploadModal = ({ isOpen, onClose }) => {
               <div className="text-center py-12">
                 <Loader className="w-16 h-16 text-purple-400 animate-spin mx-auto mb-4" />
                 <h3 className="text-xl font-bold text-white mb-2">
-                  Processing Transaction
+                  Publishing to Marketplace
                 </h3>
                 <p className="text-gray-400">
-                  Confirm the transaction in your wallet...
+                  Listing your content on the marketplace...
                 </p>
+                <p className="text-sm text-purple-400 mt-2">
+                  Confirm the transaction in your wallet
+                </p>
+                <div className="mt-4 text-sm text-gray-500">Step 4 of 4</div>
               </div>
             )}
 
@@ -554,9 +675,28 @@ const UploadModal = ({ isOpen, onClose }) => {
                 <h3 className="text-xl font-bold text-white mb-2">
                   Upload Successful!
                 </h3>
-                <p className="text-gray-400">
-                  Your content is now available on the marketplace.
+                <p className="text-gray-400 mb-2">
+                  Your content NFT has been minted and is now available on the
+                  marketplace.
                 </p>
+                <div className="mt-4 space-y-2 text-sm">
+                  <div className="flex items-center justify-center gap-2 text-green-400">
+                    <CheckCircle className="w-4 h-4" />
+                    <span>✓ Uploaded to IPFS</span>
+                  </div>
+                  <div className="flex items-center justify-center gap-2 text-green-400">
+                    <CheckCircle className="w-4 h-4" />
+                    <span>✓ NFT Minted</span>
+                  </div>
+                  <div className="flex items-center justify-center gap-2 text-green-400">
+                    <CheckCircle className="w-4 h-4" />
+                    <span>✓ License Registered</span>
+                  </div>
+                  <div className="flex items-center justify-center gap-2 text-green-400">
+                    <CheckCircle className="w-4 h-4" />
+                    <span>✓ Listed on Marketplace</span>
+                  </div>
+                </div>
               </div>
             )}
 

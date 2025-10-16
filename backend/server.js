@@ -46,7 +46,7 @@ const upload = multer({
     fileSize: 50 * 1024 * 1024, // 50MB limit
   },
   fileFilter: (req, file, cb) => {
-    // Accept images, videos, audio, documents
+    // Accept images, videos, audio, documents, and JSON
     const allowedMimes = [
       "image/jpeg",
       "image/png",
@@ -58,6 +58,7 @@ const upload = multer({
       "audio/wav",
       "application/pdf",
       "application/zip",
+      "application/json",
     ];
 
     if (allowedMimes.includes(file.mimetype)) {
@@ -65,7 +66,7 @@ const upload = multer({
     } else {
       cb(
         new Error(
-          "Invalid file type. Only images, videos, audio, and documents are allowed."
+          "Invalid file type. Only images, videos, audio, documents, and JSON are allowed."
         )
       );
     }
@@ -103,52 +104,71 @@ app.post("/api/upload", upload.single("file"), async (req, res) => {
 
     filePath = req.file.path;
 
-    // Validate metadata
-    const { title, description, creator, licenseType } = req.body;
+    // Extract metadata (optional for simple image uploads like profile pictures)
+    const { title, description, creator, licenseType, uploadType } = req.body;
 
-    if (!title || !description || !creator || licenseType === undefined) {
-      return res.status(400).json({
-        success: false,
-        error: "Missing required metadata fields",
-      });
-    }
+    // Check if this is a simple file upload (like profile picture) or content upload
+    const isSimpleUpload =
+      uploadType === "profile" ||
+      (!title && !description && !creator && licenseType === undefined);
 
     console.log("📤 Uploading file to IPFS...");
     console.log(`   File: ${req.file.originalname}`);
     console.log(`   Size: ${(req.file.size / 1024 / 1024).toFixed(2)} MB`);
     console.log(`   Type: ${req.file.mimetype}`);
+    console.log(
+      `   Upload Type: ${
+        isSimpleUpload ? "Simple (Profile/Image)" : "Content with Metadata"
+      }`
+    );
 
-    // Upload file to Pinata
+    // Upload file to Pinata with appropriate metadata
     const fileMetadata = {
-      name: title,
+      name: title || req.file.originalname,
       keyvalues: {
-        creator: creator,
+        uploadType: isSimpleUpload ? "profile" : "content",
         uploadedAt: new Date().toISOString(),
         originalName: req.file.originalname,
         mimeType: req.file.mimetype,
+        ...(creator && { creator }),
       },
     };
 
     const ipfsHash = await uploadFile(filePath, fileMetadata);
     console.log(`✅ File uploaded to IPFS: ${ipfsHash}`);
 
-    // Create and upload metadata JSON
-    const metadata = {
-      title,
-      description,
-      creator,
-      licenseType: parseInt(licenseType),
-      contentHash: ipfsHash,
-      contentUrl: getGatewayUrl(ipfsHash),
-      mimeType: req.file.mimetype,
-      fileSize: req.file.size,
-      fileName: req.file.originalname,
-      createdAt: new Date().toISOString(),
-    };
+    let metadataHash = null;
 
-    console.log("📤 Uploading metadata to IPFS...");
-    const metadataHash = await uploadMetadata(metadata);
-    console.log(`✅ Metadata uploaded to IPFS: ${metadataHash}`);
+    // Only create and upload metadata JSON for content uploads (not simple file uploads)
+    if (!isSimpleUpload) {
+      // Validate required metadata for content uploads
+      if (!title || !description || !creator || licenseType === undefined) {
+        // Clean up uploaded file
+        fs.unlinkSync(filePath);
+        return res.status(400).json({
+          success: false,
+          error:
+            "Missing required metadata fields for content upload. Required: title, description, creator, licenseType",
+        });
+      }
+
+      const metadata = {
+        title,
+        description,
+        creator,
+        licenseType: parseInt(licenseType),
+        contentHash: ipfsHash,
+        contentUrl: getGatewayUrl(ipfsHash),
+        mimeType: req.file.mimetype,
+        fileSize: req.file.size,
+        fileName: req.file.originalname,
+        createdAt: new Date().toISOString(),
+      };
+
+      console.log("📤 Uploading metadata to IPFS...");
+      metadataHash = await uploadMetadata(metadata);
+      console.log(`✅ Metadata uploaded to IPFS: ${metadataHash}`);
+    }
 
     // Clean up uploaded file
     fs.unlinkSync(filePath);
@@ -159,9 +179,10 @@ app.post("/api/upload", upload.single("file"), async (req, res) => {
       success: true,
       data: {
         ipfsHash,
+        IpfsHash: ipfsHash, // Alternative casing for compatibility
         metadataHash,
         ipfsUrl: getGatewayUrl(ipfsHash),
-        metadataUrl: getGatewayUrl(metadataHash),
+        ...(metadataHash && { metadataUrl: getGatewayUrl(metadataHash) }),
       },
     });
   } catch (error) {

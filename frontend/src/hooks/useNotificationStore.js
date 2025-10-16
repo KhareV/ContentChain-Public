@@ -1,24 +1,30 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
-const useNotificationStore = create(
+export const useNotificationStore = create(
   persist(
     (set, get) => ({
       notifications: [],
       unreadCount: 0,
 
-      addNotification: (notification) => {
+      addNotification: (message, type = "info") => {
         const newNotification = {
           id: Date.now() + Math.random(),
+          message,
+          type, // 'success', 'error', 'warning', 'info'
           timestamp: new Date().toISOString(),
           read: false,
-          ...notification,
         };
 
         set((state) => ({
           notifications: [newNotification, ...state.notifications],
           unreadCount: state.unreadCount + 1,
         }));
+
+        // Auto-remove after 5 seconds
+        setTimeout(() => {
+          get().removeNotification(newNotification.id);
+        }, 5000);
 
         return newNotification.id;
       },

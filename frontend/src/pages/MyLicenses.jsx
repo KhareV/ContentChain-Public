@@ -21,8 +21,9 @@ import {
   formatAddress,
   getLicenseTypeName,
 } from "../utils/formatters";
-import { IPFS_GATEWAYS } from "../utils/constants";
+import { getIpfsUrl } from "../utils/ipfs";
 import { useUserLicenses } from "../hooks/useUserLicenses";
+import { useProfileExists } from "../hooks/useUserProfile";
 
 const MyLicenses = () => {
   const { address, isConnected } = useAccount();
@@ -30,6 +31,10 @@ const MyLicenses = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState("newest");
   const [filterType, setFilterType] = useState("all"); // all, purchased, owned
+
+  // Check if user has a profile
+  const { exists: hasProfile, isLoading: checkingProfile } =
+    useProfileExists(address);
 
   // Redirect if not connected
   React.useEffect(() => {
@@ -81,7 +86,7 @@ const MyLicenses = () => {
 
   const handleDownload = (content) => {
     // Open in new tab with IPFS gateway
-    const url = `${IPFS_GATEWAYS[0]}${content.ipfsHash}`;
+    const url = getIpfsUrl(content.ipfsHash);
     window.open(url, "_blank");
   };
 
@@ -91,6 +96,35 @@ const MyLicenses = () => {
 
   if (!isConnected) {
     return null;
+  }
+
+  // Show profile required message
+  if (!checkingProfile && !hasProfile) {
+    return (
+      <div className="container mx-auto px-4 py-20 text-center">
+        <motion.div
+          initial={{ opacity: 0, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
+          className="glass-card rounded-2xl p-12 max-w-md mx-auto border-2 border-purple-500/30"
+        >
+          <Package className="w-20 h-20 text-purple-400 mx-auto mb-6" />
+          <h2 className="text-3xl font-bold mb-4 gradient-text">
+            Profile Required
+          </h2>
+          <p className="text-gray-400 mb-6">
+            You need to create a profile to view your licenses
+          </p>
+          <motion.button
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.95 }}
+            onClick={() => navigate("/create-profile")}
+            className="btn-primary w-full"
+          >
+            Create Profile
+          </motion.button>
+        </motion.div>
+      </div>
+    );
   }
 
   return (
@@ -265,7 +299,7 @@ const MyLicenses = () => {
         </motion.div>
 
         {/* Loading State */}
-        {contentLoading && (
+        {(checkingProfile || contentLoading) && (
           <div className="flex flex-col justify-center items-center py-20">
             <motion.div
               animate={{ rotate: 360 }}
@@ -273,7 +307,9 @@ const MyLicenses = () => {
               className="w-16 h-16 border-4 border-purple-500/30 border-t-purple-500 rounded-full mb-4"
             />
             <p className="text-purple-300 font-semibold">
-              Loading your licenses...
+              {checkingProfile
+                ? "Checking profile..."
+                : "Loading your licenses..."}
             </p>
           </div>
         )}
@@ -333,7 +369,7 @@ const MyLicenses = () => {
                 {/* Image */}
                 <div className="relative aspect-video bg-gradient-to-br from-gray-800 to-gray-900">
                   <img
-                    src={`${IPFS_GATEWAYS[0]}${license.ipfsHash}`}
+                    src={getIpfsUrl(license.ipfsHash)}
                     alt={license.title}
                     className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
                     onError={(e) => {
@@ -431,16 +467,16 @@ const MyLicenses = () => {
                   {/* External Links */}
                   <div className="flex gap-2 mt-3">
                     <a
-                      href={`${IPFS_GATEWAYS[0]}${license.ipfsHash}`}
+                      href={getIpfsUrl(license.ipfsHash, 0)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="flex-1 text-xs text-center px-3 py-2 glass-dark text-purple-400 hover:text-purple-300 rounded-lg border border-purple-500/20 hover:border-purple-500/40 transition-all flex items-center justify-center gap-1"
                     >
                       <ExternalLink className="w-3 h-3" />
-                      IPFS
+                      IPFS.io
                     </a>
                     <a
-                      href={`${IPFS_GATEWAYS[3]}${license.ipfsHash}`}
+                      href={getIpfsUrl(license.ipfsHash, 2)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="flex-1 text-xs text-center px-3 py-2 glass-dark text-purple-400 hover:text-purple-300 rounded-lg border border-purple-500/20 hover:border-purple-500/40 transition-all flex items-center justify-center gap-1"

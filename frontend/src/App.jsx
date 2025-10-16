@@ -11,6 +11,7 @@ import { AnimatePresence } from "framer-motion";
 import Header from "./components/Header";
 import Footer from "./components/Footer";
 import NotificationContainer from "./components/NotificationContainer";
+import ProfileGuard from "./components/ProfileGuard";
 
 // Hooks
 import { useContentCategories } from "./hooks/useContentCategories";
@@ -23,6 +24,12 @@ import Analytics from "./pages/Analytics";
 import MyLicenses from "./pages/MyLicenses";
 import ContentDetails from "./pages/ContentDetails";
 import TransactionHistory from "./pages/TransactionHistory";
+import Profile from "./pages/Profile";
+import CreateProfile from "./pages/CreateProfile";
+import EditProfile from "./pages/EditProfile";
+import MintNFT from "./pages/MintNFT";
+import Reviews from "./pages/Reviews";
+import Verification from "./pages/Verification";
 
 function AnimatedRoutes() {
   const location = useLocation();
@@ -35,11 +42,63 @@ function AnimatedRoutes() {
       <Routes location={location} key={location.pathname}>
         <Route path="/" element={<Home />} />
         <Route path="/marketplace" element={<Marketplace />} />
-        <Route path="/dashboard" element={<CreatorDashboard />} />
-        <Route path="/analytics" element={<Analytics />} />
-        <Route path="/my-licenses" element={<MyLicenses />} />
+
+        {/* Protected Routes - Require Profile */}
+        <Route
+          path="/dashboard"
+          element={
+            <ProfileGuard>
+              <CreatorDashboard />
+            </ProfileGuard>
+          }
+        />
+        <Route
+          path="/analytics"
+          element={
+            <ProfileGuard>
+              <Analytics />
+            </ProfileGuard>
+          }
+        />
+        <Route
+          path="/my-licenses"
+          element={
+            <ProfileGuard>
+              <MyLicenses />
+            </ProfileGuard>
+          }
+        />
+        <Route
+          path="/transactions"
+          element={
+            <ProfileGuard>
+              <TransactionHistory />
+            </ProfileGuard>
+          }
+        />
+        <Route
+          path="/edit-profile"
+          element={
+            <ProfileGuard>
+              <EditProfile />
+            </ProfileGuard>
+          }
+        />
+        <Route
+          path="/mint-nft"
+          element={
+            <ProfileGuard>
+              <MintNFT />
+            </ProfileGuard>
+          }
+        />
+
+        {/* Public Routes */}
         <Route path="/content/:id" element={<ContentDetails />} />
-        <Route path="/transactions" element={<TransactionHistory />} />
+        <Route path="/profile/:address" element={<Profile />} />
+        <Route path="/create-profile" element={<CreateProfile />} />
+        <Route path="/reviews/:contentId" element={<Reviews />} />
+        <Route path="/verification" element={<Verification />} />
       </Routes>
     </AnimatePresence>
   );

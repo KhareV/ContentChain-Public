@@ -1,8 +1,34 @@
 {
-  "address": "0x5FbDB2315678afecb367f032d93F642f64180aa3",
-  "network": "localhost",
-  "chainId": "31337",
-  "deployedAt": "2025-10-15T18:35:39.021Z",
-  "deployer": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
-  "txHash": "0x58728e57f744541808e0df324d5fe0d0c1611c49cdb01d551cbc1099d8f80ef2"
+  "ContentMarketplace": {
+    "address": "0x5FbDB2315678afecb367f032d93F642f64180aa3",
+    "network": "localhost",
+    "chainId": "31337"
+  },
+  "ContentNFT": {
+    "address": "0x885998D966bA46304EfbE4F2946126A1C4E87953",
+    "network": "sepolia",
+    "chainId": "11155111"
+  },
+  "LicenseManager": {
+    "address": "0x1C4FE9096Dc0aE04d22f5a7d041A64182FD463D6",
+    "network": "sepolia",
+    "chainId": "11155111"
+  },
+  "ContentVerification": {
+    "address": "0xff508f5D4F8248dCbDb78bB87120cc3C0544AfA4",
+    "network": "sepolia",
+    "chainId": "11155111"
+  },
+  "UserProfile": {
+    "address": "0xdd85786AbD93ea475579310340791F6aa0657fA5",
+    "network": "sepolia",
+    "chainId": "11155111"
+  },
+  "ReviewSystem": {
+    "address": "0x3DBAD5df59D97d70b0f760A1e4DddaEE78aFDDdD",
+    "network": "sepolia",
+    "chainId": "11155111"
+  },
+  "deployedAt": "2025-10-16T00:00:00.000Z",
+  "deployer": "0x739Bfe3A78A00e8af303e30730820260e572eC3D"
 }
