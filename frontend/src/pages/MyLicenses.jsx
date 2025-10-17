@@ -15,8 +15,11 @@ import {
   ShoppingBag,
   Star,
   MessageSquare,
+  Clock,
+  AlertCircle,
+  RefreshCw,
 } from "lucide-react";
-import { useAccount } from "wagmi";
+import { useAccount, useContractRead } from "wagmi";
 import { useNavigate } from "react-router-dom";
 import {
   formatEther,
@@ -31,6 +34,11 @@ import {
   useContentRating,
   getStarDisplay,
 } from "../hooks/useReviewSystem";
+import { LicenseManagerABI } from "../contracts/LicenseManager";
+import deploymentInfo from "../contracts/deploymentInfo.json";
+import { LICENSE_DURATION_LABELS } from "../hooks/useIntegratedPurchase";
+
+const LICENSE_MANAGER_ADDRESS = deploymentInfo.LicenseManager.address;
 
 // Component to display review info for each license
 const LicenseReviewInfo = ({ contentId, isOwned, address }) => {
@@ -97,6 +105,86 @@ const LicenseReviewInfo = ({ contentId, isOwned, address }) => {
           </>
         )}
       </motion.button>
+    </div>
+  );
+};
+
+// Component to display license expiration info from LicenseManager
+const LicenseExpirationInfo = ({ contentId, address, licenseData }) => {
+  const { data: licenseManagerLicenses } = useContractRead({
+    address: LICENSE_MANAGER_ADDRESS,
+    abi: LicenseManagerABI,
+    functionName: "getUserLicenses",
+    args: [address],
+    enabled: !!address && !licenseData, // Only fetch if not already provided
+    watch: true,
+  });
+
+  // Use provided licenseData or find license for this content
+  const contentLicense = React.useMemo(() => {
+    if (licenseData) return licenseData;
+    if (!licenseManagerLicenses) return null;
+    return licenseManagerLicenses.find(
+      (license) =>
+        license.contentId?.toString() === contentId?.toString() &&
+        license.isActive
+    );
+  }, [licenseManagerLicenses, contentId, licenseData]);
+
+  if (!contentLicense) return null;
+
+  const expirationDate = Number(contentLicense.expirationDate);
+  const isPerpetual = expirationDate === 0;
+  const now = Math.floor(Date.now() / 1000);
+  const isExpired = !isPerpetual && now > expirationDate;
+  const daysRemaining = isPerpetual
+    ? null
+    : Math.max(0, Math.floor((expirationDate - now) / 86400));
+
+  return (
+    <div className="mt-3 pt-3 border-t border-purple-500/20">
+      <div className="flex items-center justify-between mb-2">
+        <span className="text-xs font-semibold text-gray-400">
+          License Type
+        </span>
+        <span className="text-xs font-bold text-purple-300">
+          {LICENSE_DURATION_LABELS[Number(contentLicense.duration)] ||
+            "Unknown"}
+        </span>
+      </div>
+
+      {isPerpetual ? (
+        <div className="flex items-center gap-2 text-xs text-green-400">
+          <CheckCircle className="w-3 h-3" />
+          <span className="font-semibold">Perpetual License</span>
+        </div>
+      ) : isExpired ? (
+        <div className="flex items-center gap-2 text-xs text-red-400 mb-2">
+          <AlertCircle className="w-3 h-3" />
+          <span className="font-semibold">
+            Expired on {new Date(expirationDate * 1000).toLocaleDateString()}
+          </span>
+        </div>
+      ) : (
+        <div className="space-y-2">
+          <div className="flex items-center gap-2 text-xs text-blue-400">
+            <Clock className="w-3 h-3" />
+            <span className="font-semibold">
+              {daysRemaining} days remaining
+            </span>
+          </div>
+          <div className="text-xs text-gray-400">
+            Expires: {new Date(expirationDate * 1000).toLocaleDateString()}
+          </div>
+        </div>
+      )}
+
+      {!isPerpetual && Number(contentLicense.renewalCount) > 0 && (
+        <div className="flex items-center gap-2 text-xs text-gray-500 mt-2">
+          <RefreshCw className="w-3 h-3" />
+          <span>Renewed {Number(contentLicense.renewalCount)} time(s)</span>
+        </div>
+      )}
     </div>
   );
 };
@@ -479,6 +567,22 @@ const MyLicenses = () => {
 
                   {/* Info Grid */}
                   <div className="space-y-2 mb-4">
+                    {!license.isOwned && license.source && (
+                      <div className="flex items-center justify-between text-sm">
+                        <span className="text-gray-400">Source</span>
+                        <span
+                          className={`text-xs font-bold px-2 py-1 rounded-full ${
+                            license.source === "LicenseManager"
+                              ? "bg-blue-500/20 text-blue-400 border border-blue-500/30"
+                              : "bg-purple-500/20 text-purple-400 border border-purple-500/30"
+                          }`}
+                        >
+                          {license.source === "LicenseManager"
+                            ? "Time-Limited"
+                            : "Perpetual"}
+                        </span>
+                      </div>
+                    )}
                     {!license.isOwned && (
                       <div className="flex items-center justify-between text-sm">
                         <span className="text-gray-400">Creator</span>
@@ -561,6 +665,15 @@ const MyLicenses = () => {
                       Pinata
                     </a>
                   </div>
+
+                  {/* License Expiration Info (from LicenseManager) */}
+                  {!license.isOwned && (
+                    <LicenseExpirationInfo
+                      contentId={license.id}
+                      address={address}
+                      licenseData={license.licenseData} // Pass license data if available
+                    />
+                  )}
 
                   {/* Review Section */}
                   <LicenseReviewInfo

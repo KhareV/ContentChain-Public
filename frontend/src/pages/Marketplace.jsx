@@ -20,16 +20,41 @@ import {
   Layout,
   Folder,
   Tag,
+  CheckCircle,
 } from "lucide-react";
-import {
-  useAccount,
-  useContractRead,
-  useContractWrite,
-  useWaitForTransaction,
-} from "wagmi";
+import { useAccount, useContractRead } from "wagmi";
 import ContentCard from "../components/ContentCard";
+import PurchaseModal from "../components/PurchaseModal";
 import { CONTRACT_ADDRESS, CONTRACT_ABI } from "../utils/contract";
 import { CONTENT_CATEGORIES } from "../utils/constants";
+import { useOwnershipCheck } from "../hooks/useIntegratedPurchase";
+
+// Wrapper component to check ownership for each content item
+const ContentWithOwnership = ({
+  content,
+  index,
+  userAddress,
+  isCreator,
+  onPurchase,
+}) => {
+  const { hasLicense, isLoading } = useOwnershipCheck(content.id, userAddress);
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 30 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: index * 0.05 }}
+    >
+      <ContentCard
+        content={content}
+        onPurchase={onPurchase}
+        isOwned={isCreator}
+        hasLicense={hasLicense}
+        checkingLicense={isLoading}
+      />
+    </motion.div>
+  );
+};
 
 const Marketplace = () => {
   const { address } = useAccount();
@@ -43,6 +68,8 @@ const Marketplace = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const [viewMode, setViewMode] = useState("grid");
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
+  const [showPurchaseModal, setShowPurchaseModal] = useState(false);
+  const [selectedContent, setSelectedContent] = useState(null);
   const itemsPerPage = 12;
   const { scrollY } = useScroll();
   const headerY = useTransform(scrollY, [0, 100], [0, -20]);
@@ -72,21 +99,6 @@ const Marketplace = () => {
     functionName: "getAllActiveContent",
     watch: true,
   });
-
-  // Purchase license function
-  const { write: purchaseLicense, data: purchaseData } = useContractWrite({
-    address: CONTRACT_ADDRESS,
-    abi: CONTRACT_ABI,
-    functionName: "purchaseLicense",
-  });
-
-  const { isLoading: isPurchasing, isSuccess: purchaseSuccess } =
-    useWaitForTransaction({
-      hash: purchaseData?.hash,
-      onSuccess: () => {
-        refetch();
-      },
-    });
 
   // Filter and sort content
   const filteredContent = useMemo(() => {
@@ -190,13 +202,6 @@ const Marketplace = () => {
     currentPage * itemsPerPage
   );
 
-  // Check ownership for each content
-  const checkOwnership = (contentId) => {
-    // This would normally use useContractRead for hasLicense mapping
-    // For simplicity, we'll assume we need to check per item
-    return false; // Placeholder
-  };
-
   // Check if user is the creator
   const isCreator = (creatorAddress) => {
     return address && creatorAddress?.toLowerCase() === address.toLowerCase();
@@ -209,12 +214,12 @@ const Marketplace = () => {
       return;
     }
 
-    if (purchaseLicense && content.price) {
-      purchaseLicense({
-        args: [content.id],
-        value: content.price,
-      });
-    }
+    setSelectedContent(content);
+    setShowPurchaseModal(true);
+  };
+
+  const handlePurchaseSuccess = () => {
+    refetch();
   };
 
   return (
@@ -576,18 +581,14 @@ const Marketplace = () => {
             }`}
           >
             {paginatedContent.map((content, index) => (
-              <motion.div
+              <ContentWithOwnership
                 key={content.id.toString()}
-                initial={{ opacity: 0, y: 30 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: index * 0.05 }}
-              >
-                <ContentCard
-                  content={content}
-                  onPurchase={handlePurchase}
-                  isOwned={isCreator(content.creator)}
-                />
-              </motion.div>
+                content={content}
+                index={index}
+                userAddress={address}
+                isCreator={isCreator(content.creator)}
+                onPurchase={handlePurchase}
+              />
             ))}
           </motion.div>
         )}
@@ -702,35 +703,15 @@ const Marketplace = () => {
             </motion.button>
           </motion.div>
         )}
-
-        {/* Enhanced Purchase Success Toast */}
-        {purchaseSuccess && (
-          <motion.div
-            initial={{ opacity: 0, y: 100, scale: 0.8 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 100, scale: 0.8 }}
-            className="fixed bottom-8 right-8 glass-card border-2 border-green-500/50 text-white px-8 py-6 rounded-2xl shadow-2xl shadow-green-500/50 z-50"
-          >
-            <div className="flex items-center gap-4">
-              <motion.div
-                animate={{ scale: [1, 1.2, 1], rotate: [0, 360, 0] }}
-                transition={{ duration: 0.5 }}
-                className="w-12 h-12 bg-green-500 rounded-full flex items-center justify-center"
-              >
-                <Sparkles className="w-6 h-6 text-white" />
-              </motion.div>
-              <div>
-                <div className="font-black text-lg mb-1">
-                  Purchase Successful!
-                </div>
-                <div className="text-sm text-gray-300">
-                  License has been acquired
-                </div>
-              </div>
-            </div>
-          </motion.div>
-        )}
       </div>
+
+      {/* Purchase Modal */}
+      <PurchaseModal
+        isOpen={showPurchaseModal}
+        onClose={() => setShowPurchaseModal(false)}
+        content={selectedContent}
+        onSuccess={handlePurchaseSuccess}
+      />
     </motion.div>
   );
 };

@@ -287,7 +287,7 @@ const Profile = () => {
 
       {/* Tabs */}
       <div className="flex gap-4 mb-6 border-b border-gray-700">
-        {["content", "followers", "following", "stats"].map((tab) => (
+        {["content", "followers", "following"].map((tab) => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
@@ -346,47 +346,6 @@ const Profile = () => {
                 Not following anyone yet
               </p>
             )}
-          </div>
-        )}
-
-        {activeTab === "stats" && (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            <StatCard
-              title="Total Sales"
-              value={creatorStats?.totalSales?.toString() || "0"}
-              icon="💰"
-            />
-            <StatCard
-              title="Total Earnings"
-              value={`${ethers.utils.formatEther(
-                creatorStats?.totalEarnings || "0"
-              )} ETH`}
-              icon="💎"
-            />
-            <StatCard
-              title="Licenses Sold"
-              value={creatorStats?.totalLicensesSold?.toString() || "0"}
-              icon="📄"
-            />
-            <StatCard
-              title="Reputation Score"
-              value={`${
-                creatorStats?.reputationScore?.toString() || "500"
-              }/1000`}
-              icon="⭐"
-            />
-            <StatCard
-              title="Total Purchases"
-              value={consumerStats?.totalPurchases?.toString() || "0"}
-              icon="🛒"
-            />
-            <StatCard
-              title="Total Spent"
-              value={`${ethers.utils.formatEther(
-                consumerStats?.totalSpent || "0"
-              )} ETH`}
-              icon="💸"
-            />
           </div>
         )}
       </div>

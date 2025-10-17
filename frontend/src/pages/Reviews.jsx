@@ -258,15 +258,43 @@ const Reviews = () => {
     contentId ? parseInt(contentId) : null
   );
 
-  // Check if user has license using ContentMarketplace contract
-  const { data: hasLicense, refetch: refetchLicense } = useContractRead({
-    address: CONTRACT_ADDRESS,
-    abi: CONTRACT_ABI,
-    functionName: "hasLicense",
+  // Check if user has license from ContentMarketplace
+  const { data: hasMarketplaceLicense, refetch: refetchLicense } =
+    useContractRead({
+      address: CONTRACT_ADDRESS,
+      abi: CONTRACT_ABI,
+      functionName: "hasLicense",
+      args: [contentId, address],
+      enabled: !!contentId && !!address,
+      watch: true,
+    });
+
+  // Check if user has license from LicenseManager
+  const { data: hasLicenseManagerLicense } = useContractRead({
+    address: import.meta.env.VITE_LICENSE_MANAGER_ADDRESS,
+    abi: [
+      {
+        inputs: [
+          { internalType: "uint256", name: "_contentId", type: "uint256" },
+          { internalType: "address", name: "_user", type: "address" },
+        ],
+        name: "hasActiveLicense",
+        outputs: [{ internalType: "bool", name: "", type: "bool" }],
+        stateMutability: "view",
+        type: "function",
+      },
+    ],
+    functionName: "hasActiveLicense",
     args: [contentId, address],
-    enabled: !!contentId && !!address,
+    enabled:
+      !!contentId &&
+      !!address &&
+      !!import.meta.env.VITE_LICENSE_MANAGER_ADDRESS,
     watch: true,
   });
+
+  // User has license if they have one from either contract
+  const hasLicense = hasMarketplaceLicense || hasLicenseManagerLicense;
 
   // Get content details to retrieve creator address
   const { data: contentData } = useContractRead({

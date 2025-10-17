@@ -24,8 +24,15 @@ import {
 } from "../utils/formatters";
 import { IPFS_GATEWAYS, CONTENT_CATEGORIES } from "../utils/constants";
 import { useContentRating, getStarDisplay } from "../hooks/useReviewSystem";
+import { useCombinedSalesDisplay } from "../hooks/useCombinedSales";
 
-const ContentCard = ({ content, onPurchase, isOwned = false }) => {
+const ContentCard = ({
+  content,
+  onPurchase,
+  isOwned = false,
+  hasLicense = false,
+  checkingLicense = false,
+}) => {
   const [imageError, setImageError] = useState(false);
   const [imageLoading, setImageLoading] = useState(true);
   const [gatewayIndex, setGatewayIndex] = useState(0);
@@ -36,6 +43,9 @@ const ContentCard = ({ content, onPurchase, isOwned = false }) => {
     isLoading: ratingLoading,
     isError: ratingError,
   } = useContentRating(content.id);
+
+  // Get combined sales count from both contracts
+  const displaySales = useCombinedSalesDisplay(content.id, content.totalSales);
 
   // Debug logging
   React.useEffect(() => {
@@ -88,7 +98,7 @@ const ContentCard = ({ content, onPurchase, isOwned = false }) => {
   };
 
   const handlePurchase = () => {
-    if (!isOwned && content.isActive && onPurchase) {
+    if (!isOwned && !hasLicense && content.isActive && onPurchase) {
       onPurchase(content);
     }
   };
@@ -272,6 +282,21 @@ const ContentCard = ({ content, onPurchase, isOwned = false }) => {
             </motion.div>
           )}
 
+          {/* Purchased Badge (from ContentMarketplace or LicenseManager) */}
+          {!isOwned && hasLicense && (
+            <motion.div
+              className="absolute top-4 left-4"
+              initial={{ scale: 0 }}
+              animate={{ scale: 1 }}
+              transition={{ type: "spring", stiffness: 400 }}
+            >
+              <div className="px-4 py-2 rounded-full text-xs font-black bg-blue-500/30 text-blue-300 border-2 border-blue-500/50 backdrop-blur-md shadow-lg shadow-blue-500/50 flex items-center gap-2">
+                <CheckCircle className="w-4 h-4" />
+                Purchased
+              </div>
+            </motion.div>
+          )}
+
           {/* Category Badge */}
           <motion.div
             className="absolute bottom-4 left-4"
@@ -333,8 +358,9 @@ const ContentCard = ({ content, onPurchase, isOwned = false }) => {
               <motion.p
                 className="text-lg font-black gradient-text mt-1"
                 whileHover={{ scale: 1.15 }}
+                title={`Includes purchases from both ContentMarketplace and LicenseManager`}
               >
-                {content.totalSales.toString()}
+                {displaySales}
               </motion.p>
             </div>
           </div>
@@ -395,19 +421,29 @@ const ContentCard = ({ content, onPurchase, isOwned = false }) => {
             </div>
 
             <motion.button
-              whileHover={{ scale: isOwned ? 1 : 1.1, y: isOwned ? 0 : -3 }}
-              whileTap={{ scale: isOwned ? 1 : 0.95 }}
+              whileHover={{
+                scale: isOwned || hasLicense ? 1 : 1.1,
+                y: isOwned || hasLicense ? 0 : -3,
+              }}
+              whileTap={{ scale: isOwned || hasLicense ? 1 : 0.95 }}
               onClick={handlePurchase}
-              disabled={isOwned || !content.isActive}
+              disabled={
+                isOwned || hasLicense || !content.isActive || checkingLicense
+              }
               className={`relative px-6 py-3 rounded-xl font-black flex items-center gap-2 transition-all duration-300 overflow-hidden ${
                 isOwned
                   ? "bg-gradient-to-r from-blue-600 to-cyan-600 text-white cursor-default shadow-lg shadow-blue-500/50"
+                  : hasLicense
+                  ? "bg-gradient-to-r from-green-600 to-emerald-600 text-white cursor-default shadow-lg shadow-green-500/50"
                   : !content.isActive
                   ? "bg-gray-700/50 text-gray-500 cursor-not-allowed"
+                  : checkingLicense
+                  ? "bg-gray-700/50 text-gray-400 cursor-wait"
                   : "bg-gradient-to-r from-purple-600 via-pink-600 to-purple-600 text-white shadow-xl hover:shadow-2xl shadow-purple-500/50 hover:shadow-purple-500/80"
               }`}
               style={{
-                backgroundSize: isOwned || !content.isActive ? "100%" : "200%",
+                backgroundSize:
+                  isOwned || hasLicense || !content.isActive ? "100%" : "200%",
               }}
             >
               {isOwned ? (
@@ -415,10 +451,28 @@ const ContentCard = ({ content, onPurchase, isOwned = false }) => {
                   <CheckCircle className="w-4 h-4" />
                   Your Content
                 </>
+              ) : hasLicense ? (
+                <>
+                  <CheckCircle className="w-4 h-4" />
+                  Purchased
+                </>
               ) : !content.isActive ? (
                 <>
                   <AlertCircle className="w-4 h-4" />
                   Inactive
+                </>
+              ) : checkingLicense ? (
+                <>
+                  <motion.div
+                    animate={{ rotate: 360 }}
+                    transition={{
+                      duration: 1,
+                      repeat: Infinity,
+                      ease: "linear",
+                    }}
+                    className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full"
+                  />
+                  Checking...
                 </>
               ) : (
                 <>

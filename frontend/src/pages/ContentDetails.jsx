@@ -19,12 +19,7 @@ import {
   Star,
   MessageSquare,
 } from "lucide-react";
-import {
-  useAccount,
-  useContractRead,
-  useContractWrite,
-  useWaitForTransaction,
-} from "wagmi";
+import { useAccount, useContractRead } from "wagmi";
 import {
   formatEther,
   formatAddress,
@@ -33,6 +28,8 @@ import {
 import { CONTRACT_ADDRESS, CONTRACT_ABI } from "../utils/contract";
 import { IPFS_GATEWAYS, LICENSE_TYPES } from "../utils/constants";
 import { useContentRating, getStarDisplay } from "../hooks/useReviewSystem";
+import { useOwnershipCheck } from "../hooks/useIntegratedPurchase";
+import PurchaseModal from "../components/PurchaseModal";
 
 const ContentDetails = () => {
   const { id } = useParams();
@@ -40,6 +37,7 @@ const ContentDetails = () => {
   const { address, isConnected } = useAccount();
   const [copied, setCopied] = useState(false);
   const [selectedGateway, setSelectedGateway] = useState(0);
+  const [showPurchaseModal, setShowPurchaseModal] = useState(false);
 
   // Fetch content details
   const {
@@ -56,41 +54,15 @@ const ContentDetails = () => {
     watch: true,
   });
 
-  // Check if user has license
-  const { data: hasLicense, refetch: refetchLicense } = useContractRead({
-    address: CONTRACT_ADDRESS,
-    abi: CONTRACT_ABI,
-    functionName: "hasLicense",
-    args: [id, address],
-    enabled: !!id && !!address,
-    watch: true,
-  });
+  // Check ownership across both contracts
+  const { hasLicense, isLoading: ownershipLoading } = useOwnershipCheck(
+    id,
+    address
+  );
 
   // Fetch content rating
   const { rating: contentRating, isLoading: ratingLoading } =
     useContentRating(id);
-
-  // Purchase license
-  const { write: purchaseLicense, data: purchaseData } = useContractWrite({
-    address: CONTRACT_ADDRESS,
-    abi: CONTRACT_ABI,
-    functionName: "purchaseLicense",
-  });
-
-  const { isLoading: isPurchasing, isSuccess: purchaseSuccess } =
-    useWaitForTransaction({
-      hash: purchaseData?.hash,
-      onSuccess: () => {
-        refetch();
-        refetchLicense();
-      },
-    });
-
-  useEffect(() => {
-    if (purchaseSuccess) {
-      alert("License purchased successfully!");
-    }
-  }, [purchaseSuccess]);
 
   const handlePurchase = () => {
     if (!isConnected) {
@@ -103,12 +75,11 @@ const ContentDetails = () => {
       return;
     }
 
-    if (content && content.price) {
-      purchaseLicense?.({
-        args: [id],
-        value: content.price,
-      });
-    }
+    setShowPurchaseModal(true);
+  };
+
+  const handlePurchaseSuccess = () => {
+    refetch();
   };
 
   const handleDownload = () => {
@@ -485,24 +456,15 @@ const ContentDetails = () => {
                   whileHover={{ scale: content.isActive ? 1.02 : 1 }}
                   whileTap={{ scale: content.isActive ? 0.98 : 1 }}
                   onClick={handlePurchase}
-                  disabled={!content.isActive || isPurchasing}
+                  disabled={!content.isActive}
                   className={`w-full px-8 py-4 rounded-xl font-black text-lg flex items-center justify-center gap-3 shadow-xl ${
-                    content.isActive && !isPurchasing
+                    content.isActive
                       ? "bg-gradient-to-r from-purple-600 to-pink-600 text-white hover:shadow-2xl shadow-purple-500/50"
                       : "bg-gray-600/50 text-gray-400 cursor-not-allowed"
                   }`}
                 >
-                  {isPurchasing ? (
-                    <>
-                      <Loader className="w-6 h-6 animate-spin" />
-                      Processing...
-                    </>
-                  ) : (
-                    <>
-                      <ShoppingCart className="w-6 h-6" />
-                      Purchase License
-                    </>
-                  )}
+                  <ShoppingCart className="w-6 h-6" />
+                  Purchase License
                 </motion.button>
               )}
 
@@ -544,6 +506,14 @@ const ContentDetails = () => {
           </motion.div>
         </div>
       </div>
+
+      {/* Purchase Modal */}
+      <PurchaseModal
+        isOpen={showPurchaseModal}
+        onClose={() => setShowPurchaseModal(false)}
+        content={content}
+        onSuccess={handlePurchaseSuccess}
+      />
     </motion.div>
   );
 };

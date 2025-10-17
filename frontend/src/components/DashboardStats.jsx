@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { motion } from "framer-motion";
 import {
   TrendingUp,
@@ -10,17 +10,22 @@ import {
 import {
   useAccount,
   useContractRead,
+  useContractReads,
   useContractWrite,
   useWaitForTransaction,
 } from "wagmi";
 import { formatEther } from "../utils/formatters";
 import { CONTRACT_ADDRESS, CONTRACT_ABI } from "../utils/contract";
+import { LicenseManagerABI } from "../contracts/LicenseManager";
+import deploymentInfo from "../contracts/deploymentInfo.json";
+
+const LICENSE_MANAGER_ADDRESS = deploymentInfo.LicenseManager.address;
 
 const DashboardStats = () => {
   const { address } = useAccount();
   const [animatedEarnings, setAnimatedEarnings] = useState(0);
 
-  // Fetch creator earnings
+  // Fetch creator earnings from ContentMarketplace
   const { data: earnings, isLoading: earningsLoading } = useContractRead({
     address: CONTRACT_ADDRESS,
     abi: CONTRACT_ABI,
@@ -29,6 +34,16 @@ const DashboardStats = () => {
     watch: true,
   });
 
+  // Fetch creator earnings from LicenseManager
+  const { data: licenseManagerEarnings, isLoading: lmEarningsLoading } =
+    useContractRead({
+      address: LICENSE_MANAGER_ADDRESS,
+      abi: LicenseManagerABI,
+      functionName: "creatorEarnings",
+      args: [address],
+      watch: true,
+    });
+
   // Fetch creator content
   const { data: creatorContent, isLoading: contentLoading } = useContractRead({
     address: CONTRACT_ADDRESS,
@@ -36,6 +51,39 @@ const DashboardStats = () => {
     functionName: "getCreatorContent",
     args: [address],
     watch: true,
+  });
+
+  // Fetch total license count from LicenseManager
+  const { data: totalLicenseCount } = useContractRead({
+    address: LICENSE_MANAGER_ADDRESS,
+    abi: LicenseManagerABI,
+    functionName: "licenseCount",
+    watch: true,
+  });
+
+  // Fetch all licenses from LicenseManager
+  const allLicensesContracts = useMemo(() => {
+    if (!totalLicenseCount) return [];
+
+    const count = Math.min(Number(totalLicenseCount), 100); // Limit to prevent overload
+    const reads = [];
+
+    for (let i = 1; i <= count; i++) {
+      reads.push({
+        address: LICENSE_MANAGER_ADDRESS,
+        abi: LicenseManagerABI,
+        functionName: "licenses",
+        args: [i],
+      });
+    }
+
+    return reads;
+  }, [totalLicenseCount]);
+
+  const { data: allLicensesData } = useContractReads({
+    contracts: allLicensesContracts,
+    watch: true,
+    enabled: allLicensesContracts.length > 0,
   });
 
   // Withdraw function
@@ -66,11 +114,67 @@ const DashboardStats = () => {
 
   // Calculate stats
   const totalContent = creatorContent?.length || 0;
-  const totalSales =
+
+  // Calculate total sales from ContentMarketplace
+  const contentMarketplaceSales =
     creatorContent?.reduce(
       (sum, content) => sum + Number(content.totalSales),
       0
     ) || 0;
+
+  // Calculate total sales from LicenseManager
+  const licenseManagerSales = useMemo(() => {
+    if (!allLicensesData || !creatorContent) return 0;
+
+    // Create a set of user's content IDs for quick lookup
+    const userContentIds = new Set(
+      creatorContent.map((content) => content.id.toString())
+    );
+
+    let salesCount = 0;
+
+    allLicensesData.forEach((licenseResult) => {
+      if (!licenseResult?.result) return;
+
+      const licenseArray = licenseResult.result;
+
+      // License struct returned as array:
+      // [0] licenseId, [1] contentId, [2] buyer, [3] duration,
+      // [4] purchaseDate, [5] expirationDate, [6] price, [7] isActive, [8] renewalCount
+      if (!Array.isArray(licenseArray) || licenseArray.length < 9) return;
+
+      const license = {
+        contentId: licenseArray[1],
+        buyer: licenseArray[2],
+        isActive: licenseArray[7],
+      };
+
+      const contentIdStr = license.contentId?.toString();
+      if (!contentIdStr) return;
+
+      // Count if this is user's content, not self-purchase, and active
+      const isUserContent = userContentIds.has(contentIdStr);
+      const isNotSelfPurchase =
+        license.buyer?.toLowerCase() !== address?.toLowerCase();
+
+      if (isUserContent && isNotSelfPurchase && license.isActive) {
+        salesCount++;
+      }
+    });
+
+    return salesCount;
+  }, [allLicensesData, creatorContent, address]);
+
+  // Combined total sales
+  const totalSales = contentMarketplaceSales + licenseManagerSales;
+
+  // Combined total earnings
+  const totalEarnings = useMemo(() => {
+    const cmEarnings = earnings || 0n;
+    const lmEarnings = licenseManagerEarnings || 0n;
+    return cmEarnings + lmEarnings;
+  }, [earnings, licenseManagerEarnings]);
+
   const averagePrice =
     totalContent > 0
       ? creatorContent.reduce(
@@ -81,8 +185,8 @@ const DashboardStats = () => {
 
   // Animate earnings counter
   useEffect(() => {
-    if (earnings) {
-      const target = parseFloat(formatEther(earnings));
+    if (totalEarnings) {
+      const target = parseFloat(formatEther(totalEarnings));
       const duration = 1000;
       const steps = 60;
       const increment = target / steps;
@@ -100,7 +204,7 @@ const DashboardStats = () => {
 
       return () => clearInterval(timer);
     }
-  }, [earnings]);
+  }, [totalEarnings]);
 
   const stats = [
     {
@@ -108,7 +212,7 @@ const DashboardStats = () => {
       value: `${animatedEarnings.toFixed(4)} ETH`,
       icon: DollarSign,
       gradient: "from-green-500 to-emerald-500",
-      loading: earningsLoading,
+      loading: earningsLoading || lmEarningsLoading,
     },
     {
       label: "Total Content",
@@ -188,7 +292,7 @@ const DashboardStats = () => {
       </motion.div>
 
       {/* Withdraw Button */}
-      {earnings && earnings > 0n && (
+      {totalEarnings && totalEarnings > 0n && (
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -198,14 +302,17 @@ const DashboardStats = () => {
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
             onClick={() => {
-              if (earnings && earnings > 0n) {
+              if (totalEarnings && totalEarnings > 0n) {
                 withdraw?.();
               } else {
                 alert("No earnings to withdraw");
               }
             }}
             disabled={
-              isWithdrawing || !withdraw || !earnings || earnings === 0n
+              isWithdrawing ||
+              !withdraw ||
+              !totalEarnings ||
+              totalEarnings === 0n
             }
             className="px-8 py-4 bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-500 hover:to-emerald-500 disabled:from-gray-600 disabled:to-gray-700 text-white font-bold rounded-xl shadow-lg shadow-green-500/30 flex items-center gap-3 transition-all disabled:cursor-not-allowed"
           >
@@ -222,7 +329,7 @@ const DashboardStats = () => {
             ) : (
               <>
                 <DollarSign className="w-5 h-5" />
-                Withdraw Earnings ({formatEther(earnings)} ETH)
+                Withdraw Earnings ({formatEther(totalEarnings)} ETH)
               </>
             )}
           </motion.button>

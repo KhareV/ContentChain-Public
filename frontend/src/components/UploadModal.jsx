@@ -18,7 +18,12 @@ import {
   Tag,
   Plus,
 } from "lucide-react";
-import { useContractWrite, useWaitForTransaction, useAccount } from "wagmi";
+import {
+  useContractWrite,
+  useContractRead,
+  useWaitForTransaction,
+  useAccount,
+} from "wagmi";
 import { parseEther } from "viem";
 import { usePinata } from "../hooks/usePinata";
 import { useMintContentNFT } from "../hooks/useContentNFT";
@@ -81,6 +86,21 @@ const UploadModal = ({ isOpen, onClose }) => {
     isLoading: isRegisterLoading,
     isSuccess: isRegisterSuccess,
   } = useRegisterContent();
+
+  // Monitor LicenseManager registration status
+  React.useEffect(() => {
+    if (isRegisterSuccess && registerData?.hash) {
+      console.log("✅ Content registered with LicenseManager!");
+      console.log(
+        "🎉 All license types (Perpetual, 1M, 3M, 6M, 1Y) are now available!"
+      );
+
+      setUploadStep("success");
+      setTimeout(() => {
+        handleClose();
+      }, 4000);
+    }
+  }, [isRegisterSuccess, registerData]);
 
   // Contract write for uploading content to marketplace
   const { write: uploadContent, data: txData } = useContractWrite({
@@ -218,42 +238,9 @@ const UploadModal = ({ isOpen, onClose }) => {
   // Monitor NFT minting status
   React.useEffect(() => {
     if (isMintSuccess && mintData?.hash) {
-      // Extract token ID from mint transaction (assuming it's emitted in events)
-      // For now, we'll proceed to register with LicenseManager
       console.log("NFT Minted successfully!", mintData.hash);
 
-      // Step 3: Register content with LicenseManager
-      setUploadStep("registering");
-
-      // Calculate prices for different license tiers based on the base price
-      const basePrice = parseEther(formData.price);
-      const perpetualPrice = basePrice; // Full price for perpetual
-      const oneYearPrice = (basePrice * 80n) / 100n; // 80% of base price
-      const sixMonthPrice = (basePrice * 60n) / 100n; // 60% of base price
-      const threeMonthPrice = (basePrice * 40n) / 100n; // 40% of base price
-      const oneMonthPrice = (basePrice * 20n) / 100n; // 20% of base price
-
-      // We need to generate a content ID - for now use timestamp + random
-      const contentId = BigInt(Date.now() + Math.floor(Math.random() * 1000));
-
-      registerContent({
-        args: [
-          contentId,
-          address, // creator address
-          perpetualPrice,
-          oneMonthPrice,
-          threeMonthPrice,
-          sixMonthPrice,
-          oneYearPrice,
-        ],
-      });
-    }
-  }, [isMintSuccess, mintData, ipfsHashes, formData, address]); // Monitor License Manager registration status
-  React.useEffect(() => {
-    if (isRegisterSuccess && registerData?.hash) {
-      console.log("Content registered with LicenseManager!", registerData.hash);
-
-      // Step 4: Upload to marketplace (original contract)
+      // Step 3: Upload to marketplace first to get the content ID
       setUploadStep("blockchain");
 
       uploadContent({
@@ -266,7 +253,16 @@ const UploadModal = ({ isOpen, onClose }) => {
         ],
       });
     }
-  }, [isRegisterSuccess, registerData, ipfsHashes, formData]);
+  }, [isMintSuccess, mintData, ipfsHashes, formData]);
+
+  // Fetch contentCount after successful upload
+  const { data: contentCount } = useContractRead({
+    address: CONTRACT_ADDRESS,
+    abi: CONTRACT_ABI,
+    functionName: "contentCount",
+    enabled: isTxSuccess && !!txData?.hash,
+    watch: false,
+  });
 
   // Monitor transaction status
   React.useEffect(() => {
@@ -282,16 +278,39 @@ const UploadModal = ({ isOpen, onClose }) => {
           txHash: txData.hash,
           nftMinted: true,
           mintTxHash: mintData?.hash,
-          registerTxHash: registerData?.hash,
         })
       );
 
-      setUploadStep("success");
-      setTimeout(() => {
-        handleClose();
-      }, 3000);
+      console.log("✅ Content uploaded successfully to marketplace!");
     }
-  }, [isTxSuccess, txData, formData, mintData, registerData]);
+  }, [isTxSuccess, txData, formData, mintData]);
+
+  // Monitor contentCount and register with LicenseManager
+  React.useEffect(() => {
+    if (contentCount && isTxSuccess && txData?.hash) {
+      console.log("📝 Registering content ID:", contentCount.toString());
+
+      // Automatically register with LicenseManager
+      setUploadStep("registering");
+
+      // Calculate prices based on perpetual price (from formData.price)
+      const basePrice = parseEther(formData.price);
+
+      // Register content with all license types
+      // Args: contentId, creator, perpetualPrice, oneMonthPrice, threeMonthPrice, sixMonthPrice, oneYearPrice
+      registerContent({
+        args: [
+          contentCount, // contentId
+          address, // creator
+          basePrice, // PERPETUAL (100%)
+          (basePrice * 20n) / 100n, // ONE_MONTH (20%)
+          (basePrice * 50n) / 100n, // THREE_MONTHS (50%)
+          (basePrice * 75n) / 100n, // SIX_MONTHS (75%)
+          (basePrice * 90n) / 100n, // ONE_YEAR (90%)
+        ],
+      });
+    }
+  }, [contentCount, isTxSuccess, txData, formData, address]);
 
   // Reset and close modal
   const handleClose = () => {
@@ -634,23 +653,6 @@ const UploadModal = ({ isOpen, onClose }) => {
               </div>
             )}
 
-            {/* License Registration Progress */}
-            {uploadStep === "registering" && (
-              <div className="text-center py-12">
-                <Loader className="w-16 h-16 text-green-400 animate-spin mx-auto mb-4" />
-                <h3 className="text-xl font-bold text-white mb-2">
-                  Registering License
-                </h3>
-                <p className="text-gray-400">
-                  Registering your content with the License Manager...
-                </p>
-                <p className="text-sm text-purple-400 mt-2">
-                  Confirm the transaction in your wallet
-                </p>
-                <div className="mt-4 text-sm text-gray-500">Step 3 of 4</div>
-              </div>
-            )}
-
             {/* Blockchain Transaction Progress */}
             {uploadStep === "blockchain" && (
               <div className="text-center py-12">
@@ -664,7 +666,31 @@ const UploadModal = ({ isOpen, onClose }) => {
                 <p className="text-sm text-purple-400 mt-2">
                   Confirm the transaction in your wallet
                 </p>
+                <div className="mt-4 text-sm text-gray-500">Step 3 of 4</div>
+              </div>
+            )}
+
+            {/* License Registration Progress */}
+            {uploadStep === "registering" && (
+              <div className="text-center py-12">
+                <Loader className="w-16 h-16 text-green-400 animate-spin mx-auto mb-4" />
+                <h3 className="text-xl font-bold text-white mb-2">
+                  Registering License Types
+                </h3>
+                <p className="text-gray-400">
+                  Setting up all license options (Perpetual, 1M, 3M, 6M, 1Y)...
+                </p>
+                <p className="text-sm text-purple-400 mt-2">
+                  Confirm the transaction in your wallet
+                </p>
                 <div className="mt-4 text-sm text-gray-500">Step 4 of 4</div>
+                <div className="mt-4 space-y-1 text-xs text-gray-400">
+                  <div>✓ Perpetual License: 100% of base price</div>
+                  <div>✓ 1 Year License: 90% of base price</div>
+                  <div>✓ 6 Months License: 75% of base price</div>
+                  <div>✓ 3 Months License: 50% of base price</div>
+                  <div>✓ 1 Month License: 20% of base price</div>
+                </div>
               </div>
             )}
 
@@ -677,7 +703,7 @@ const UploadModal = ({ isOpen, onClose }) => {
                 </h3>
                 <p className="text-gray-400 mb-2">
                   Your content NFT has been minted and is now available on the
-                  marketplace.
+                  marketplace with all license types!
                 </p>
                 <div className="mt-4 space-y-2 text-sm">
                   <div className="flex items-center justify-center gap-2 text-green-400">
@@ -690,12 +716,18 @@ const UploadModal = ({ isOpen, onClose }) => {
                   </div>
                   <div className="flex items-center justify-center gap-2 text-green-400">
                     <CheckCircle className="w-4 h-4" />
-                    <span>✓ License Registered</span>
+                    <span>✓ Listed on Marketplace</span>
                   </div>
                   <div className="flex items-center justify-center gap-2 text-green-400">
                     <CheckCircle className="w-4 h-4" />
-                    <span>✓ Listed on Marketplace</span>
+                    <span>✓ License Types Registered</span>
                   </div>
+                </div>
+                <div className="mt-6 p-4 bg-green-500/10 border border-green-500/30 rounded-lg">
+                  <p className="text-xs text-green-300">
+                    🎉 <strong>All license types available:</strong> Perpetual,
+                    1 Month, 3 Months, 6 Months, and 1 Year!
+                  </p>
                 </div>
               </div>
             )}
