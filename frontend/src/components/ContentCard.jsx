@@ -15,6 +15,7 @@ import {
   Palette,
   Layout,
   Folder,
+  Star,
 } from "lucide-react";
 import {
   formatEther,
@@ -22,11 +23,33 @@ import {
   getLicenseTypeName,
 } from "../utils/formatters";
 import { IPFS_GATEWAYS, CONTENT_CATEGORIES } from "../utils/constants";
+import { useContentRating, getStarDisplay } from "../hooks/useReviewSystem";
 
 const ContentCard = ({ content, onPurchase, isOwned = false }) => {
   const [imageError, setImageError] = useState(false);
   const [imageLoading, setImageLoading] = useState(true);
   const [gatewayIndex, setGatewayIndex] = useState(0);
+
+  // Fetch content rating
+  const {
+    rating: contentRating,
+    isLoading: ratingLoading,
+    isError: ratingError,
+  } = useContentRating(content.id);
+
+  // Debug logging
+  React.useEffect(() => {
+    if (content.id === 1) {
+      // Only log for first content to avoid spam
+      console.log("ContentCard Debug:", {
+        contentId: content.id,
+        contentRating,
+        ratingLoading,
+        ratingError,
+        hasReviews: contentRating?.totalReviews > 0,
+      });
+    }
+  }, [contentRating, content.id, ratingLoading, ratingError]);
 
   // Get category from localStorage or default to 'other'
   const category =
@@ -315,6 +338,44 @@ const ContentCard = ({ content, onPurchase, isOwned = false }) => {
               </motion.p>
             </div>
           </div>
+
+          {/* Rating Display */}
+          {contentRating && contentRating.totalReviews > 0 ? (
+            <div className="flex items-center gap-2 mb-5 p-3 rounded-xl glass-dark border border-purple-500/10">
+              <div className="flex gap-0.5">
+                {[...Array(5)].map((_, i) => {
+                  const stars = getStarDisplay(contentRating.averageRating);
+                  return (
+                    <Star
+                      key={i}
+                      className={`w-4 h-4 ${
+                        i < stars.full
+                          ? "text-yellow-400 fill-yellow-400"
+                          : i === stars.full && stars.half
+                          ? "text-yellow-400 fill-yellow-400/50"
+                          : "text-gray-600"
+                      }`}
+                    />
+                  );
+                })}
+              </div>
+              <span className="text-sm font-bold text-white">
+                {getStarDisplay(contentRating.averageRating).value}
+              </span>
+              <span className="text-xs text-gray-400">
+                ({contentRating.totalReviews?.toString() || "0"})
+              </span>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 mb-5 p-3 rounded-xl glass-dark border border-purple-500/10">
+              <div className="flex gap-0.5">
+                {[...Array(5)].map((_, i) => (
+                  <Star key={i} className="w-4 h-4 text-gray-600" />
+                ))}
+              </div>
+              <span className="text-xs text-gray-400">No reviews yet</span>
+            </div>
+          )}
 
           {/* Price and Action */}
           <div className="flex items-center justify-between pt-5 border-t-2 border-purple-500/20">

@@ -3,17 +3,11 @@ import {
   useContractWrite,
   useWaitForTransaction,
 } from "wagmi";
+import ReviewSystemContract from "../contracts/ReviewSystem.js";
 
 // Import after deployment
 const REVIEW_SYSTEM_ADDRESS = import.meta.env.VITE_REVIEW_SYSTEM_ADDRESS || "";
-
-let ReviewSystemABI = [];
-try {
-  const module = await import("../contracts/ReviewSystem.js");
-  ReviewSystemABI = module.default.abi;
-} catch (e) {
-  console.warn("ReviewSystem ABI not found. Deploy contracts first.");
-}
+const ReviewSystemABI = ReviewSystemContract.abi || [];
 
 /**
  * Hook for submitting a review
@@ -313,7 +307,9 @@ export const useHasUserReviewed = (contentId, userAddress) => {
  * Utility function to convert rating to stars (0-500 to 0-5)
  */
 export const ratingToStars = (rating) => {
-  return (rating || 0) / 100;
+  // Handle BigInt conversion
+  const ratingValue = typeof rating === "bigint" ? Number(rating) : rating || 0;
+  return ratingValue / 100;
 };
 
 /**

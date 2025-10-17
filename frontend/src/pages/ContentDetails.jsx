@@ -16,6 +16,8 @@ import {
   Eye,
   Copy,
   Check,
+  Star,
+  MessageSquare,
 } from "lucide-react";
 import {
   useAccount,
@@ -30,6 +32,7 @@ import {
 } from "../utils/formatters";
 import { CONTRACT_ADDRESS, CONTRACT_ABI } from "../utils/contract";
 import { IPFS_GATEWAYS, LICENSE_TYPES } from "../utils/constants";
+import { useContentRating, getStarDisplay } from "../hooks/useReviewSystem";
 
 const ContentDetails = () => {
   const { id } = useParams();
@@ -62,6 +65,10 @@ const ContentDetails = () => {
     enabled: !!id && !!address,
     watch: true,
   });
+
+  // Fetch content rating
+  const { rating: contentRating, isLoading: ratingLoading } =
+    useContentRating(id);
 
   // Purchase license
   const { write: purchaseLicense, data: purchaseData } = useContractWrite({
@@ -364,6 +371,98 @@ const ContentDetails = () => {
               </div>
             </div>
 
+            {/* Ratings and Reviews Section */}
+            {!ratingLoading && contentRating && (
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.4 }}
+                className="glass-card rounded-xl p-6 border border-purple-500/20 mb-6"
+              >
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                    <MessageSquare className="w-5 h-5 text-purple-400" />
+                    Reviews & Ratings
+                  </h3>
+                  <button
+                    onClick={() => navigate(`/reviews/${id}`)}
+                    className="text-sm text-purple-400 hover:text-purple-300 font-semibold flex items-center gap-1"
+                  >
+                    View All
+                    <ExternalLink className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-6">
+                  {/* Average Rating */}
+                  <div className="flex flex-col items-center">
+                    <div className="text-4xl font-black text-white mb-1">
+                      {getStarDisplay(contentRating.averageRating).value}
+                    </div>
+                    <div className="flex gap-1 mb-2">
+                      {[...Array(5)].map((_, i) => {
+                        const stars = getStarDisplay(
+                          contentRating.averageRating
+                        );
+                        return (
+                          <Star
+                            key={i}
+                            className={`w-5 h-5 ${
+                              i < stars.full
+                                ? "text-yellow-400 fill-yellow-400"
+                                : i === stars.full && stars.half
+                                ? "text-yellow-400 fill-yellow-400/50"
+                                : "text-gray-600"
+                            }`}
+                          />
+                        );
+                      })}
+                    </div>
+                    <p className="text-sm text-gray-400">
+                      {contentRating.totalReviews?.toString() || "0"} reviews
+                    </p>
+                  </div>
+
+                  {/* Rating Distribution */}
+                  <div className="flex-1">
+                    {[5, 4, 3, 2, 1].map((stars) => {
+                      const countKey = `${
+                        ["one", "two", "three", "four", "five"][stars - 1]
+                      }StarCount`;
+                      const count = contentRating[countKey]?.toString() || "0";
+                      const percentage =
+                        contentRating.totalReviews > 0
+                          ? (parseInt(count) /
+                              parseInt(
+                                contentRating.totalReviews?.toString() || "1"
+                              )) *
+                            100
+                          : 0;
+                      return (
+                        <div
+                          key={stars}
+                          className="flex items-center gap-2 mb-1"
+                        >
+                          <span className="text-xs text-gray-400 w-8">
+                            {stars}★
+                          </span>
+                          <div className="flex-1 h-2 bg-gray-700 rounded-full overflow-hidden">
+                            <div
+                              className="h-full bg-gradient-to-r from-yellow-400 to-yellow-500"
+                              style={{ width: `${percentage}%` }}
+                            />
+                          </div>
+                          <span className="text-xs text-gray-400 w-8 text-right">
+                            {count}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </motion.div>
+            )}
+
             {/* Action Buttons */}
             <div className="space-y-4">
               {hasLicense ? (
@@ -404,6 +503,19 @@ const ContentDetails = () => {
                       Purchase License
                     </>
                   )}
+                </motion.button>
+              )}
+
+              {/* Write Review Button (for licensed users) */}
+              {hasLicense && (
+                <motion.button
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.98 }}
+                  onClick={() => navigate(`/reviews/${id}`)}
+                  className="w-full px-6 py-3 glass-card hover:glass text-center text-purple-400 hover:text-purple-300 rounded-xl font-bold flex items-center justify-center gap-2 border border-purple-500/30 hover:border-purple-500/60 transition-all"
+                >
+                  <Star className="w-5 h-5" />
+                  Write a Review
                 </motion.button>
               )}
 

@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from "react";
-import { useAccount } from "wagmi";
+import { useAccount, useContractRead } from "wagmi";
 import { useParams, Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { ethers } from "ethers";
@@ -12,9 +12,11 @@ import {
   useMarkReviewHelpful,
   useContentRating,
   useReviewExists,
+  ratingToStars,
+  getStarDisplay,
 } from "../hooks/useReviewSystem";
-import { useHasActiveLicense } from "../hooks/useLicenseManager";
 import { useNotificationStore } from "../hooks/useNotificationStore";
+import { CONTRACT_ADDRESS, CONTRACT_ABI } from "../utils/contract";
 
 const StarRating = ({
   rating,
@@ -46,6 +48,21 @@ const ReviewCard = ({ review, onHelpful }) => {
   const reviewText = review.review || "";
   const isLongReview = reviewText.length > 200;
 
+  // Convert BigInt values to regular numbers for display
+  const timestamp =
+    typeof review.timestamp === "bigint"
+      ? Number(review.timestamp)
+      : review.timestamp;
+  const rating =
+    typeof review.rating === "bigint" ? Number(review.rating) : review.rating;
+  const helpfulCount =
+    typeof review.helpfulCount === "bigint"
+      ? Number(review.helpfulCount)
+      : review.helpfulCount || 0;
+
+  // Convert rating from 0-500 scale to 1-5 scale
+  const displayRating = Math.round(rating / 100);
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
@@ -63,7 +80,7 @@ const ReviewCard = ({ review, onHelpful }) => {
               {review.reviewer?.slice(0, 6)}...{review.reviewer?.slice(-4)}
             </p>
             <div className="flex items-center gap-2 text-sm text-gray-400">
-              <StarRating rating={review.rating} size="text-sm" />
+              <StarRating rating={displayRating} size="text-sm" />
               {review.verifiedPurchase && (
                 <span className="bg-green-900/30 text-green-400 text-xs px-2 py-0.5 rounded">
                   ✓ Verified Purchase
@@ -73,7 +90,7 @@ const ReviewCard = ({ review, onHelpful }) => {
           </div>
         </div>
         <p className="text-xs text-gray-500">
-          {new Date(review.timestamp * 1000).toLocaleDateString()}
+          {new Date(timestamp * 1000).toLocaleDateString()}
         </p>
       </div>
 
@@ -102,7 +119,7 @@ const ReviewCard = ({ review, onHelpful }) => {
           className="flex items-center gap-2 text-sm text-gray-400 hover:text-purple-400 transition disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <span className="text-lg">👍</span>
-          <span>Helpful ({review.helpfulCount || 0})</span>
+          <span>Helpful ({helpfulCount})</span>
         </button>
 
         {review.creatorResponse && (
@@ -237,13 +254,30 @@ const Reviews = () => {
     contentId ? parseInt(contentId) : null
   );
   const { reviews: myReviews } = useUserReviews(address);
-  const { rating: contentRating, totalReviews } = useContentRating(
+  const { rating: ratingData, isLoading: ratingLoading } = useContentRating(
     contentId ? parseInt(contentId) : null
   );
-  const { hasLicense } = useHasActiveLicense(
-    contentId ? parseInt(contentId) : null,
-    address
-  );
+
+  // Check if user has license using ContentMarketplace contract
+  const { data: hasLicense, refetch: refetchLicense } = useContractRead({
+    address: CONTRACT_ADDRESS,
+    abi: CONTRACT_ABI,
+    functionName: "hasLicense",
+    args: [contentId, address],
+    enabled: !!contentId && !!address,
+    watch: true,
+  });
+
+  // Get content details to retrieve creator address
+  const { data: contentData } = useContractRead({
+    address: CONTRACT_ADDRESS,
+    abi: CONTRACT_ABI,
+    functionName: "getContent",
+    args: [contentId],
+    enabled: !!contentId,
+    watch: true,
+  });
+
   const { exists: hasReviewed } = useReviewExists(
     contentId ? parseInt(contentId) : null,
     address
@@ -251,9 +285,17 @@ const Reviews = () => {
   const { submitReview, isLoading: submitting } = useSubmitReview();
   const { markHelpful, isLoading: marking } = useMarkReviewHelpful();
 
+  // Extract rating data safely
+  const contentRating = ratingData?.averageRating || 0;
+  const totalReviews = ratingData?.totalReviews?.toString() || "0";
+
   // Filter and sort reviews
   const displayReviews = useMemo(() => {
-    let filtered = activeTab === "all" ? allReviews : myReviews;
+    // Ensure we have arrays to work with
+    const allReviewsArray = Array.isArray(allReviews) ? allReviews : [];
+    const myReviewsArray = Array.isArray(myReviews) ? myReviews : [];
+
+    let filtered = activeTab === "all" ? allReviewsArray : myReviewsArray;
 
     // Filter by rating
     if (filterRating > 0) {
@@ -263,11 +305,27 @@ const Reviews = () => {
     // Sort
     const sorted = [...filtered].sort((a, b) => {
       if (sortBy === "recent") {
-        return b.timestamp - a.timestamp;
+        const aTime =
+          typeof a.timestamp === "bigint" ? Number(a.timestamp) : a.timestamp;
+        const bTime =
+          typeof b.timestamp === "bigint" ? Number(b.timestamp) : b.timestamp;
+        return bTime - aTime;
       } else if (sortBy === "helpful") {
-        return (b.helpfulCount || 0) - (a.helpfulCount || 0);
+        const aCount =
+          typeof a.helpfulCount === "bigint"
+            ? Number(a.helpfulCount)
+            : a.helpfulCount || 0;
+        const bCount =
+          typeof b.helpfulCount === "bigint"
+            ? Number(b.helpfulCount)
+            : b.helpfulCount || 0;
+        return bCount - aCount;
       } else if (sortBy === "rating") {
-        return b.rating - a.rating;
+        const aRating =
+          typeof a.rating === "bigint" ? Number(a.rating) : a.rating;
+        const bRating =
+          typeof b.rating === "bigint" ? Number(b.rating) : b.rating;
+        return bRating - aRating;
       }
       return 0;
     });
@@ -277,11 +335,26 @@ const Reviews = () => {
 
   const handleSubmitReview = async (rating, reviewText) => {
     try {
+      if (!contentData || !contentData.creator) {
+        addNotification("Content data not loaded", "error");
+        return;
+      }
+
+      // Convert rating (1-5 stars) to blockchain scale (0-500)
+      const ratingOnChain = rating * 100;
+
       await submitReview({
-        args: [parseInt(contentId), rating, reviewText],
+        args: [
+          parseInt(contentId), // _contentId
+          contentData.creator, // _creator
+          ratingOnChain, // _rating (0-500 scale)
+          reviewText, // _reviewText
+          hasLicense || false, // _hasLicense
+        ],
       });
       addNotification("Review submitted successfully!", "success");
       setShowWriteModal(false);
+      refetchLicense(); // Refresh license status
     } catch (error) {
       console.error("Submit review error:", error);
       addNotification(error.message || "Failed to submit review", "error");
@@ -338,11 +411,11 @@ const Reviews = () => {
           <div>
             <div className="flex items-center gap-4 mb-2">
               <span className="text-6xl font-bold">
-                {contentRating.toFixed(1)}
+                {ratingToStars(contentRating).toFixed(1)}
               </span>
               <div>
                 <StarRating
-                  rating={Math.round(contentRating)}
+                  rating={Math.round(ratingToStars(contentRating))}
                   size="text-3xl"
                 />
                 <p className="text-gray-400 mt-1">{totalReviews} reviews</p>

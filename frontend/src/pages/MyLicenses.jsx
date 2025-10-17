@@ -13,6 +13,8 @@ import {
   Filter,
   Crown,
   ShoppingBag,
+  Star,
+  MessageSquare,
 } from "lucide-react";
 import { useAccount } from "wagmi";
 import { useNavigate } from "react-router-dom";
@@ -24,6 +26,80 @@ import {
 import { getIpfsUrl } from "../utils/ipfs";
 import { useUserLicenses } from "../hooks/useUserLicenses";
 import { useProfileExists } from "../hooks/useUserProfile";
+import {
+  useHasUserReviewed,
+  useContentRating,
+  getStarDisplay,
+} from "../hooks/useReviewSystem";
+
+// Component to display review info for each license
+const LicenseReviewInfo = ({ contentId, isOwned, address }) => {
+  const navigate = useNavigate();
+  const { hasReviewed } = useHasUserReviewed(contentId, address);
+  const { rating: contentRating } = useContentRating(contentId);
+
+  // Don't show review button for owned content (you can't review your own content)
+  if (isOwned) return null;
+
+  const hasRating = contentRating && contentRating.totalReviews > 0;
+
+  return (
+    <div className="mt-3 pt-3 border-t border-purple-500/20">
+      {/* Rating Display */}
+      {hasRating && (
+        <div className="flex items-center gap-2 mb-2">
+          <div className="flex gap-0.5">
+            {[...Array(5)].map((_, i) => {
+              const stars = getStarDisplay(contentRating.averageRating);
+              return (
+                <Star
+                  key={i}
+                  className={`w-3 h-3 ${
+                    i < stars.full
+                      ? "text-yellow-400 fill-yellow-400"
+                      : i === stars.full && stars.half
+                      ? "text-yellow-400 fill-yellow-400/50"
+                      : "text-gray-600"
+                  }`}
+                />
+              );
+            })}
+          </div>
+          <span className="text-xs font-bold text-white">
+            {getStarDisplay(contentRating.averageRating).value}
+          </span>
+          <span className="text-xs text-gray-400">
+            ({contentRating.totalReviews?.toString() || "0"})
+          </span>
+        </div>
+      )}
+
+      {/* Review Button */}
+      <motion.button
+        whileHover={{ scale: 1.02 }}
+        whileTap={{ scale: 0.98 }}
+        onClick={() => navigate(`/reviews/${contentId}`)}
+        className={`w-full px-3 py-2 rounded-lg font-bold text-xs flex items-center justify-center gap-2 transition-all ${
+          hasReviewed
+            ? "glass-dark text-purple-400 border border-purple-500/30"
+            : "bg-gradient-to-r from-yellow-500/20 to-orange-500/20 text-yellow-300 border border-yellow-500/30 hover:border-yellow-500/60"
+        }`}
+      >
+        {hasReviewed ? (
+          <>
+            <MessageSquare className="w-3 h-3" />
+            View Your Review
+          </>
+        ) : (
+          <>
+            <Star className="w-3 h-3" />
+            Write a Review
+          </>
+        )}
+      </motion.button>
+    </div>
+  );
+};
 
 const MyLicenses = () => {
   const { address, isConnected } = useAccount();
@@ -485,6 +561,13 @@ const MyLicenses = () => {
                       Pinata
                     </a>
                   </div>
+
+                  {/* Review Section */}
+                  <LicenseReviewInfo
+                    contentId={license.id}
+                    isOwned={license.isOwned}
+                    address={address}
+                  />
                 </div>
               </motion.div>
             ))}
