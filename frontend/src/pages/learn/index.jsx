@@ -11,9 +11,15 @@ import {
   GraduationCap,
   Sparkles,
   Zap,
+  Activity,
+  Globe,
 } from "lucide-react";
+import { useBlockchainData } from "../../hooks/useBlockchainData";
 
 const LearnHome = () => {
+  const { latestBlockNumber, gasPrice, isLiveMode, loading } =
+    useBlockchainData();
+
   const modules = [
     {
       id: 1,
@@ -78,10 +84,44 @@ const LearnHome = () => {
     },
     {
       id: 5,
+      title: "Interactive Blockchain Lifecycle",
+      description:
+        "Complete end-to-end blockchain visualization with real cryptography, network simulation, and mining algorithms.",
+      icon: Zap,
+      path: "/learn/blockchain-lifecycle",
+      color: "orange",
+      topics: [
+        "ECDSA wallet generation & signing",
+        "P2P gossip protocol visualization",
+        "Mempool validation & prioritization",
+        "Proof of Stake mining simulation",
+        "Merkle tree & block formation",
+        "Live hash rate & mining stats",
+      ],
+    },
+    {
+      id: 6,
+      title: "🔥 Live Blockchain Data Integration",
+      description:
+        "Real-time Sepolia testnet data with Etherscan API - see actual blocks, transactions, gas prices, and ContentChain contract stats!",
+      icon: GraduationCap,
+      path: "/learn/comprehensive-lifecycle",
+      color: "pink",
+      topics: [
+        "Live Sepolia network stats & gas prices",
+        "Real block data & gas usage charts",
+        "ContentChain contract transaction history",
+        "Interactive simulation with real cryptography",
+        "Actual Merkle trees from recent blocks",
+        "Network visualization with live data",
+      ],
+    },
+    {
+      id: 7,
       title: "Interactive Blockchain Simulation",
       description:
         "Hands-on visualization of the complete blockchain lifecycle from transaction creation to block finalization.",
-      icon: Zap,
+      icon: Sparkles,
       path: "/learn/blockchain-visualization",
       color: "yellow",
       topics: [
@@ -89,6 +129,23 @@ const LearnHome = () => {
         "Real-time blockchain state & Merkle trees",
         "P2P network propagation visualization",
         "Play/Pause/Reset simulation controls",
+      ],
+    },
+    {
+      id: 8,
+      title: "📊 Blockchain Performance Comparison",
+      description:
+        "Comprehensive analysis comparing ContentChain with existing blockchain methods across key performance metrics.",
+      icon: Activity,
+      path: "/learn/blockchain-comparison",
+      color: "indigo",
+      topics: [
+        "Gas cost comparison (ContentChain vs Ethereum)",
+        "Execution & confirmation time analysis",
+        "Success rate & fault tolerance metrics",
+        "TPS vs Reliability performance matrix",
+        "Interactive charts with real benchmarks",
+        "ContentChain's Polygon advantage",
       ],
     },
   ];
@@ -158,16 +215,60 @@ const LearnHome = () => {
           >
             <div className="px-6 py-3 glass-card rounded-2xl border border-purple-500/30">
               <p className="text-sm text-gray-400">Total Modules</p>
-              <p className="text-3xl font-bold text-purple-400">4</p>
+              <p className="text-3xl font-bold text-purple-400">7</p>
             </div>
-            <div className="px-6 py-3 glass-card rounded-2xl border border-blue-500/30">
-              <p className="text-sm text-gray-400">Real Data</p>
-              <p className="text-3xl font-bold text-blue-400">100%</p>
-            </div>
-            <div className="px-6 py-3 glass-card rounded-2xl border border-green-500/30">
-              <p className="text-sm text-gray-400">Network</p>
-              <p className="text-3xl font-bold text-green-400">Sepolia</p>
-            </div>
+
+            {isLiveMode && !loading ? (
+              <>
+                <div className="px-6 py-3 glass-card rounded-2xl border border-green-500/30">
+                  <div className="flex items-center gap-2 mb-1">
+                    <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse" />
+                    <p className="text-sm text-gray-400">
+                      Live Sepolia Network
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Globe className="w-4 h-4 text-green-400" />
+                    <p className="text-xl font-bold text-green-400">ACTIVE</p>
+                  </div>
+                </div>
+
+                {latestBlockNumber && (
+                  <div className="px-6 py-3 glass-card rounded-2xl border border-blue-500/30">
+                    <p className="text-sm text-gray-400">Latest Block</p>
+                    <div className="flex items-center gap-2">
+                      <Blocks className="w-4 h-4 text-blue-400" />
+                      <p className="text-2xl font-bold text-blue-400">
+                        #{latestBlockNumber}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {gasPrice && (
+                  <div className="px-6 py-3 glass-card rounded-2xl border border-purple-500/30">
+                    <p className="text-sm text-gray-400">Gas Price</p>
+                    <div className="flex items-center gap-2">
+                      <Activity className="w-4 h-4 text-purple-400" />
+                      <p className="text-2xl font-bold text-purple-400">
+                        {gasPrice.average} Gwei
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </>
+            ) : (
+              <>
+                <div className="px-6 py-3 glass-card rounded-2xl border border-blue-500/30">
+                  <p className="text-sm text-gray-400">Real Data</p>
+                  <p className="text-3xl font-bold text-blue-400">100%</p>
+                </div>
+                <div className="px-6 py-3 glass-card rounded-2xl border border-green-500/30">
+                  <p className="text-sm text-gray-400">Network</p>
+                  <p className="text-3xl font-bold text-green-400">Sepolia</p>
+                </div>
+              </>
+            )}
           </motion.div>
         </motion.div>
 

@@ -72,6 +72,18 @@ const Header = () => {
       name: "🎯 Interactive Simulation",
       path: "/learn/blockchain-visualization",
     },
+    {
+      name: "⚡ Blockchain Lifecycle",
+      path: "/learn/blockchain-lifecycle",
+    },
+    {
+      name: "🔥 Live Blockchain Data",
+      path: "/learn/comprehensive-lifecycle",
+    },
+    {
+      name: "📊 Performance Comparison",
+      path: "/learn/blockchain-comparison",
+    },
   ];
 
   const [learnMenuOpen, setLearnMenuOpen] = useState(false);

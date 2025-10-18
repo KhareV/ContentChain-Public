@@ -15,6 +15,7 @@ import ProfileGuard from "./components/ProfileGuard";
 
 // Hooks
 import { useContentCategories } from "./hooks/useContentCategories";
+import { BlockchainDataProvider } from "./hooks/useBlockchainData";
 
 // Pages
 import Home from "./pages/Home";
@@ -38,6 +39,8 @@ import TransactionLifecycle from "./pages/learn/TransactionLifecycle";
 import SmartContractsExecution from "./pages/learn/SmartContractsExecution";
 import NetworkConsensus from "./pages/learn/NetworkConsensus";
 import BlockchainVisualization from "./pages/learn/BlockchainVisualization";
+import ComprehensiveBlockchainLifecycle from "./pages/learn/ComprehensiveBlockchainLifecycle";
+import BlockchainComparison from "./pages/learn/BlockchainComparison";
 
 function AnimatedRoutes() {
   const location = useLocation();
@@ -108,21 +111,45 @@ function AnimatedRoutes() {
         <Route path="/reviews/:contentId" element={<Reviews />} />
         <Route path="/verification" element={<Verification />} />
 
-        {/* Learn/Educational Routes */}
-        <Route path="/learn" element={<LearnHome />} />
-        <Route path="/learn/blockchain-basics" element={<BlockchainBasics />} />
+        {/* Learn/Educational Routes - Wrapped with BlockchainDataProvider */}
         <Route
-          path="/learn/transaction-lifecycle"
-          element={<TransactionLifecycle />}
-        />
-        <Route
-          path="/learn/smart-contracts"
-          element={<SmartContractsExecution />}
-        />
-        <Route path="/learn/network-consensus" element={<NetworkConsensus />} />
-        <Route
-          path="/learn/blockchain-visualization"
-          element={<BlockchainVisualization />}
+          path="/learn/*"
+          element={
+            <BlockchainDataProvider>
+              <Routes>
+                <Route index element={<LearnHome />} />
+                <Route
+                  path="blockchain-basics"
+                  element={<BlockchainBasics />}
+                />
+                <Route
+                  path="transaction-lifecycle"
+                  element={<TransactionLifecycle />}
+                />
+                <Route
+                  path="smart-contracts"
+                  element={<SmartContractsExecution />}
+                />
+                <Route
+                  path="network-consensus"
+                  element={<NetworkConsensus />}
+                />
+                <Route
+                  path="blockchain-visualization"
+                  element={<BlockchainVisualization />}
+                />
+
+                <Route
+                  path="comprehensive-lifecycle"
+                  element={<ComprehensiveBlockchainLifecycle />}
+                />
+                <Route
+                  path="blockchain-comparison"
+                  element={<BlockchainComparison />}
+                />
+              </Routes>
+            </BlockchainDataProvider>
+          }
         />
       </Routes>
     </AnimatePresence>
