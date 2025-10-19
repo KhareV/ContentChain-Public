@@ -36,8 +36,6 @@ import Verification from "./pages/Verification";
 import LearnHome from "./pages/learn/index";
 import BlockchainBasics from "./pages/learn/BlockchainBasics";
 import TransactionLifecycle from "./pages/learn/TransactionLifecycle";
-import SmartContractsExecution from "./pages/learn/SmartContractsExecution";
-import NetworkConsensus from "./pages/learn/NetworkConsensus";
 import BlockchainVisualization from "./pages/learn/BlockchainVisualization";
 import ComprehensiveBlockchainLifecycle from "./pages/learn/ComprehensiveBlockchainLifecycle";
 import BlockchainComparison from "./pages/learn/BlockchainComparison";
@@ -126,14 +124,7 @@ function AnimatedRoutes() {
                   path="transaction-lifecycle"
                   element={<TransactionLifecycle />}
                 />
-                <Route
-                  path="smart-contracts"
-                  element={<SmartContractsExecution />}
-                />
-                <Route
-                  path="network-consensus"
-                  element={<NetworkConsensus />}
-                />
+
                 <Route
                   path="blockchain-visualization"
                   element={<BlockchainVisualization />}

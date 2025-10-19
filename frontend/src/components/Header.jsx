@@ -66,16 +66,11 @@ const Header = () => {
   const learnLinks = [
     { name: "Blockchain Basics", path: "/learn/blockchain-basics" },
     { name: "Transaction Lifecycle", path: "/learn/transaction-lifecycle" },
-    { name: "Smart Contracts", path: "/learn/smart-contracts" },
-    { name: "Network & Consensus", path: "/learn/network-consensus" },
     {
       name: "🎯 Interactive Simulation",
       path: "/learn/blockchain-visualization",
     },
-    {
-      name: "⚡ Blockchain Lifecycle",
-      path: "/learn/blockchain-lifecycle",
-    },
+
     {
       name: "🔥 Live Blockchain Data",
       path: "/learn/comprehensive-lifecycle",
