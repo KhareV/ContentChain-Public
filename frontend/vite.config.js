@@ -8,6 +8,9 @@ export default defineConfig({
     "process.env": {},
     global: "globalThis",
   },
+  optimizeDeps: {
+    exclude: ['three']
+  },
   server: {
     port: 5173,
     open: true,

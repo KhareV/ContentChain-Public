@@ -217,8 +217,8 @@ export const NETWORK_NAMES = {
   80001: "Mumbai Testnet",
 };
 
-// Supported Networks
-export const SUPPORTED_CHAINS = [31337, 11155111]; // Localhost and Sepolia
+// Supported Networks - Sepolia only for production use
+export const SUPPORTED_CHAINS = [11155111]; // Sepolia Testnet
 
 // Platform Fee
 export const PLATFORM_FEE_PERCENTAGE = 10;

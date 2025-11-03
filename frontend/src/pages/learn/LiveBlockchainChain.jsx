@@ -1,8 +1,12 @@
-import React, { useState, useEffect, useRef, useMemo } from "react";
+"use client";
+
+import React, { useState, useEffect, useRef } from "react";
+import { Canvas, useFrame } from "@react-three/fiber";
+import { OrbitControls, Environment, Text } from "@react-three/drei";
 import { motion, AnimatePresence } from "framer-motion";
+import * as THREE from "three";
 import {
   Blocks,
-  Link as LinkIcon,
   Zap,
   Database,
   Clock,
@@ -10,8 +14,6 @@ import {
   Activity,
   Shield,
   ExternalLink,
-  ChevronRight,
-  ChevronLeft,
   Play,
   Pause,
   RotateCcw,
@@ -21,17 +23,606 @@ import {
   Star,
   AlertCircle,
   Loader2,
+  Copy,
+  Check,
+  Plus,
 } from "lucide-react";
 import { ethers } from "ethers";
 
-const LiveBlockchainChain = () => {
-  const [realBlocks, setRealBlocks] = useState([]);
+// ========== 3D BLOCK CUBE COMPONENT ==========
+function BlockCube({
+  position,
+  block,
+  onSelect,
+  isSelected,
+  hasContentChain,
+  index,
+  isGenesis,
+  isFinal,
+}) {
+  const meshRef = useRef(null);
+  const [hovered, setHovered] = useState(false);
+  const [scale, setScale] = useState(0.1);
+
+  useFrame((state) => {
+    if (meshRef.current) {
+      // Smooth rotation
+      meshRef.current.rotation.y += 0.005;
+
+      // Smooth hover/select animation
+      if (hovered || isSelected) {
+        meshRef.current.position.y += (0.5 - meshRef.current.position.y) * 0.1;
+      } else {
+        meshRef.current.position.y += (0 - meshRef.current.position.y) * 0.1;
+      }
+
+      // Smooth scale-in animation
+      if (scale < 1) {
+        setScale(Math.min(1, scale + 0.05));
+        meshRef.current.scale.setScalar(scale);
+      }
+
+      // Special pulse animation for genesis and final blocks
+      if (isGenesis || isFinal) {
+        const pulse = 1 + Math.sin(state.clock.elapsedTime * 2) * 0.05;
+        meshRef.current.scale.setScalar(pulse * scale);
+      }
+    }
+  });
+
+  // Determine colors based on block type
+  let cubeColor, emissiveColor, glowColor;
+
+  if (isGenesis) {
+    cubeColor = "#00ff88";
+    emissiveColor = "#00ff88";
+    glowColor = "#00ff88";
+  } else if (isFinal) {
+    cubeColor = "#ff0088";
+    emissiveColor = "#ff0088";
+    glowColor = "#ff0088";
+  } else if (hasContentChain) {
+    cubeColor = "#9f60ff";
+    emissiveColor = "#9f60ff";
+    glowColor = "#9f60ff";
+  } else {
+    cubeColor = "#1a1a3e";
+    emissiveColor = hovered || isSelected ? "#60d4ff" : "#2a2a5e";
+    glowColor = "#60d4ff";
+  }
+
+  return (
+    <group
+      ref={meshRef}
+      position={position}
+      onPointerEnter={() => setHovered(true)}
+      onPointerLeave={() => setHovered(false)}
+      onClick={() => onSelect(block)}
+    >
+      {/* Outer Glow Ring */}
+      <mesh rotation={[0, 0, Math.PI / 4]}>
+        <boxGeometry args={[1.6, 1.6, 1.6]} />
+        <meshBasicMaterial
+          color={glowColor}
+          wireframe
+          transparent
+          opacity={hovered || isSelected ? 0.7 : 0.4}
+        />
+      </mesh>
+
+      {/* Secondary Glow */}
+      <mesh rotation={[Math.PI / 4, 0, 0]}>
+        <boxGeometry args={[1.5, 1.5, 1.5]} />
+        <meshBasicMaterial
+          color={glowColor}
+          wireframe
+          transparent
+          opacity={hovered || isSelected ? 0.5 : 0.25}
+        />
+      </mesh>
+
+      {/* Main Cube with Enhanced Material */}
+      <mesh castShadow receiveShadow>
+        <boxGeometry args={[1.3, 1.3, 1.3]} />
+        <meshStandardMaterial
+          color={cubeColor}
+          emissive={emissiveColor}
+          emissiveIntensity={hovered || isSelected ? 1.2 : 0.7}
+          roughness={0.3}
+          metalness={0.8}
+          envMapIntensity={1.5}
+        />
+      </mesh>
+
+      {/* Inner Core */}
+      <mesh scale={0.85}>
+        <boxGeometry args={[1, 1, 1]} />
+        <meshBasicMaterial
+          color={glowColor}
+          wireframe
+          transparent
+          opacity={hovered || isSelected ? 0.8 : 0.4}
+        />
+      </mesh>
+
+      {/* Floating Particles for Selected/Special Blocks */}
+      {(isSelected || isGenesis || isFinal) && (
+        <>
+          <mesh position={[0.8, 0.8, 0.8]} scale={0.1}>
+            <sphereGeometry args={[1, 8, 8]} />
+            <meshBasicMaterial color={glowColor} transparent opacity={0.6} />
+          </mesh>
+          <mesh position={[-0.8, 0.8, -0.8]} scale={0.1}>
+            <sphereGeometry args={[1, 8, 8]} />
+            <meshBasicMaterial color={glowColor} transparent opacity={0.6} />
+          </mesh>
+          <mesh position={[0.8, -0.8, -0.8]} scale={0.1}>
+            <sphereGeometry args={[1, 8, 8]} />
+            <meshBasicMaterial color={glowColor} transparent opacity={0.6} />
+          </mesh>
+          <mesh position={[-0.8, -0.8, 0.8]} scale={0.1}>
+            <sphereGeometry args={[1, 8, 8]} />
+            <meshBasicMaterial color={glowColor} transparent opacity={0.6} />
+          </mesh>
+        </>
+      )}
+
+      {/* Block Number Label */}
+      <Text
+        position={[0, 0, 0.8]}
+        fontSize={0.28}
+        color="#ffffff"
+        anchorX="center"
+        anchorY="middle"
+        outlineWidth={0.02}
+        outlineColor="#000000"
+        font="https://fonts.gstatic.com/s/orbitron/v29/yMJMMIlzdpvBhQQL_SC3X9yhF25-T1nyGy6xpmIyXjU1pg.woff"
+      >
+        #{block.number}
+      </Text>
+
+      {/* Special Labels */}
+      {isGenesis && (
+        <Text
+          position={[0, -0.6, 0.8]}
+          fontSize={0.18}
+          color="#00ff88"
+          anchorX="center"
+          anchorY="middle"
+          outlineWidth={0.015}
+          outlineColor="#000000"
+          font="https://fonts.gstatic.com/s/orbitron/v29/yMJMMIlzdpvBhQQL_SC3X9yhF25-T1nyGy6xpmIyXjU1pg.woff"
+        >
+          GENESIS
+        </Text>
+      )}
+
+      {isFinal && (
+        <Text
+          position={[0, -0.6, 0.8]}
+          fontSize={0.18}
+          color="#ff0088"
+          anchorX="center"
+          anchorY="middle"
+          outlineWidth={0.015}
+          outlineColor="#000000"
+          font="https://fonts.gstatic.com/s/orbitron/v29/yMJMMIlzdpvBhQQL_SC3X9yhF25-T1nyGy6xpmIyXjU1pg.woff"
+        >
+          LATEST
+        </Text>
+      )}
+
+      {/* ContentChain Badge */}
+      {hasContentChain && !isGenesis && !isFinal && (
+        <Text
+          position={[0, -0.6, 0.8]}
+          fontSize={0.18}
+          color="#00ff00"
+          anchorX="center"
+          anchorY="middle"
+          outlineWidth={0.015}
+          outlineColor="#000000"
+          font="https://fonts.gstatic.com/s/orbitron/v29/yMJMMIlzdpvBhQQL_SC3X9yhF25-T1nyGy6xpmIyXjU1pg.woff"
+        >
+          CC
+        </Text>
+      )}
+    </group>
+  );
+}
+
+// ========== CONNECTION LINE COMPONENT ==========
+function ConnectionLine({ start, end, isSpecial }) {
+  const lineRef = useRef(null);
+  const tubeRef = useRef(null);
+
+  useFrame((state) => {
+    if (lineRef.current) {
+      const material = lineRef.current.material;
+      if (material) {
+        material.opacity = 0.6 + Math.sin(state.clock.elapsedTime * 3) * 0.4;
+      }
+    }
+
+    if (tubeRef.current) {
+      tubeRef.current.material.opacity =
+        0.3 + Math.sin(state.clock.elapsedTime * 2) * 0.2;
+    }
+  });
+
+  const points = [new THREE.Vector3(...start), new THREE.Vector3(...end)];
+  const curve = new THREE.CatmullRomCurve3(points);
+  const tubeGeometry = new THREE.TubeGeometry(curve, 20, 0.05, 8, false);
+
+  return (
+    <group>
+      {/* Main Line */}
+      <line
+        ref={lineRef}
+        geometry={new THREE.BufferGeometry().setFromPoints(points)}
+      >
+        <lineBasicMaterial
+          color={isSpecial ? "#9f60ff" : "#60d4ff"}
+          linewidth={2}
+          transparent
+          opacity={0.8}
+        />
+      </line>
+
+      {/* Glowing Tube */}
+      <mesh ref={tubeRef} geometry={tubeGeometry}>
+        <meshBasicMaterial
+          color={isSpecial ? "#9f60ff" : "#60d4ff"}
+          transparent
+          opacity={0.4}
+        />
+      </mesh>
+    </group>
+  );
+}
+
+// ========== BLOCKCHAIN 3D SCENE ==========
+function BlockchainScene({ blocks, selectedBlock, onSelectBlock }) {
+  return (
+    <Canvas camera={{ position: [0, 5, 20], fov: 60 }}>
+      <color attach="background" args={["#0a0e27"]} />
+
+      {/* Lighting */}
+      <ambientLight intensity={0.5} />
+      <pointLight position={[15, 15, 15]} intensity={2} color="#60d4ff" />
+      <pointLight position={[-15, 15, 10]} intensity={1.5} color="#9f60ff" />
+      <pointLight position={[0, -10, 5]} intensity={1} color="#ff00ff" />
+      <spotLight
+        position={[0, 20, 0]}
+        angle={0.5}
+        intensity={1}
+        color="#ffffff"
+      />
+
+      {/* Blocks */}
+      <group position={[-(blocks.length - 1) * 2.5, 0, 0]}>
+        {blocks.map((block, index) => {
+          const isGenesis = index === 0;
+          const isFinal = index === blocks.length - 1;
+
+          return (
+            <group key={block.number}>
+              <BlockCube
+                position={[index * 5, 0, 0]}
+                block={block}
+                onSelect={onSelectBlock}
+                isSelected={selectedBlock?.number === block.number}
+                hasContentChain={block.hasContentChain}
+                index={index}
+                isGenesis={isGenesis}
+                isFinal={isFinal}
+              />
+
+              {/* Connection to next block */}
+              {index < blocks.length - 1 && (
+                <ConnectionLine
+                  start={[index * 5 + 0.6, 0, 0]}
+                  end={[(index + 1) * 5 - 0.6, 0, 0]}
+                  isSpecial={
+                    block.hasContentChain || blocks[index + 1].hasContentChain
+                  }
+                />
+              )}
+            </group>
+          );
+        })}
+      </group>
+
+      {/* Controls */}
+      <OrbitControls
+        enableDamping
+        dampingFactor={0.05}
+        autoRotate
+        autoRotateSpeed={1}
+        minDistance={10}
+        maxDistance={60}
+      />
+
+      <Environment preset="night" />
+    </Canvas>
+  );
+}
+
+// ========== BLOCK INFO PANEL ==========
+function BlockInfo({ block, isGenesis, isFinal }) {
+  const [copied, setCopied] = useState(null);
+
+  const copyToClipboard = (text, key) => {
+    navigator.clipboard.writeText(text);
+    setCopied(key);
+    setTimeout(() => setCopied(null), 2000);
+  };
+
+  const formatTime = (timestamp) => {
+    return new Date(timestamp * 1000).toLocaleString();
+  };
+
+  const formatHash = (hash) => {
+    return `${hash.slice(0, 10)}...${hash.slice(-8)}`;
+  };
+
+  const openInEtherscan = (type, value) => {
+    const baseUrl = "https://sepolia.etherscan.io";
+    if (type === "block") {
+      window.open(`${baseUrl}/block/${value}`, "_blank");
+    } else if (type === "tx") {
+      window.open(`${baseUrl}/tx/${value}`, "_blank");
+    } else if (type === "address") {
+      window.open(`${baseUrl}/address/${value}`, "_blank");
+    }
+  };
+
+  return (
+    <motion.div
+      initial={{ x: 400, opacity: 0 }}
+      animate={{ x: 0, opacity: 1 }}
+      exit={{ x: 400, opacity: 0 }}
+      transition={{ type: "spring", stiffness: 300, damping: 30 }}
+      className="w-96 bg-gradient-to-b from-gray-900/95 to-gray-950/95 backdrop-blur-2xl border-l border-purple-500/30 overflow-y-auto shadow-2xl"
+    >
+      <div className="p-6 space-y-6">
+        {/* Header */}
+        <div className="border-b border-purple-500/30 pb-4">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-purple-400 via-pink-400 to-purple-400">
+              Block #{block.number}
+            </h2>
+            {isGenesis && (
+              <span className="px-3 py-1.5 bg-gradient-to-r from-green-500/20 to-emerald-500/20 border border-green-500/50 rounded-full text-xs font-bold text-green-400 shadow-lg shadow-green-500/20 animate-pulse">
+                GENESIS
+              </span>
+            )}
+            {isFinal && (
+              <span className="px-3 py-1.5 bg-gradient-to-r from-pink-500/20 to-rose-500/20 border border-pink-500/50 rounded-full text-xs font-bold text-pink-400 shadow-lg shadow-pink-500/20 animate-pulse">
+                LATEST
+              </span>
+            )}
+          </div>
+          <p className="text-xs text-gray-400 flex items-center gap-2">
+            {block.hasContentChain ? (
+              <span className="text-purple-400 font-semibold flex items-center gap-1.5 bg-purple-500/10 px-3 py-1.5 rounded-lg border border-purple-500/30">
+                <Shield className="w-3 h-3" />
+                Contains ContentChain Transactions
+              </span>
+            ) : (
+              <span className="bg-gray-800/50 px-3 py-1.5 rounded-lg border border-gray-700/50">
+                Regular Sepolia Block
+              </span>
+            )}
+          </p>
+        </div>
+
+        {/* Block Stats */}
+        <div className="grid grid-cols-2 gap-3">
+          <motion.div
+            whileHover={{ scale: 1.05 }}
+            className="bg-gradient-to-br from-blue-500/10 to-blue-600/5 rounded-xl p-4 border border-blue-500/30 shadow-lg shadow-blue-500/10"
+          >
+            <div className="flex items-center gap-2 mb-2">
+              <Activity className="w-5 h-5 text-blue-400" />
+              <span className="text-xs text-gray-400 font-medium uppercase tracking-wider">
+                Transactions
+              </span>
+            </div>
+            <p className="text-2xl font-black text-blue-300">
+              {block.transactionCount}
+            </p>
+          </motion.div>
+
+          <motion.div
+            whileHover={{ scale: 1.05 }}
+            className="bg-gradient-to-br from-purple-500/10 to-purple-600/5 rounded-xl p-4 border border-purple-500/30 shadow-lg shadow-purple-500/10"
+          >
+            <div className="flex items-center gap-2 mb-2">
+              <Database className="w-5 h-5 text-purple-400" />
+              <span className="text-xs text-gray-400 font-medium uppercase tracking-wider">
+                CC TXs
+              </span>
+            </div>
+            <p className="text-2xl font-black text-purple-300">
+              {block.contentChainTxs.length}
+            </p>
+          </motion.div>
+
+          <motion.div
+            whileHover={{ scale: 1.05 }}
+            className="bg-gradient-to-br from-yellow-500/10 to-yellow-600/5 rounded-xl p-4 border border-yellow-500/30 shadow-lg shadow-yellow-500/10"
+          >
+            <div className="flex items-center gap-2 mb-2">
+              <Zap className="w-5 h-5 text-yellow-400" />
+              <span className="text-xs text-gray-400 font-medium uppercase tracking-wider">
+                Gas Used
+              </span>
+            </div>
+            <p className="text-2xl font-black text-yellow-300">
+              {((block.gasUsed / block.gasLimit) * 100).toFixed(1)}%
+            </p>
+          </motion.div>
+
+          <motion.div
+            whileHover={{ scale: 1.05 }}
+            className="bg-gradient-to-br from-green-500/10 to-green-600/5 rounded-xl p-4 border border-green-500/30 shadow-lg shadow-green-500/10"
+          >
+            <div className="flex items-center gap-2 mb-2">
+              <Clock className="w-5 h-5 text-green-400" />
+              <span className="text-xs text-gray-400 font-medium uppercase tracking-wider">
+                Time
+              </span>
+            </div>
+            <p className="text-xs font-bold text-green-300">
+              {new Date(block.timestamp * 1000).toLocaleTimeString()}
+            </p>
+          </motion.div>
+        </div>
+
+        {/* Hashes */}
+        <div className="space-y-4">
+          <div className="bg-gray-800/50 rounded-lg p-4 border border-gray-700">
+            <div className="flex items-center justify-between mb-2">
+              <label className="text-xs font-bold text-gray-400 uppercase tracking-wider flex items-center gap-2">
+                <Hash className="w-3 h-3" />
+                Block Hash
+              </label>
+              <button
+                onClick={() => copyToClipboard(block.hash, "hash")}
+                className="hover:text-white transition-colors"
+              >
+                {copied === "hash" ? (
+                  <Check className="w-4 h-4 text-green-400" />
+                ) : (
+                  <Copy className="w-4 h-4 text-gray-400" />
+                )}
+              </button>
+            </div>
+            <code className="text-xs text-purple-300 font-mono break-all">
+              {block.hash}
+            </code>
+          </div>
+
+          <div className="bg-gray-800/50 rounded-lg p-4 border border-gray-700">
+            <div className="flex items-center justify-between mb-2">
+              <label className="text-xs font-bold text-gray-400 uppercase tracking-wider flex items-center gap-2">
+                <Hash className="w-3 h-3" />
+                Parent Hash
+              </label>
+              <button
+                onClick={() => copyToClipboard(block.parentHash, "parent")}
+                className="hover:text-white transition-colors"
+              >
+                {copied === "parent" ? (
+                  <Check className="w-4 h-4 text-green-400" />
+                ) : (
+                  <Copy className="w-4 h-4 text-gray-400" />
+                )}
+              </button>
+            </div>
+            <code className="text-xs text-blue-300 font-mono break-all">
+              {block.parentHash}
+            </code>
+          </div>
+
+          <div className="bg-gray-800/50 rounded-lg p-4 border border-gray-700">
+            <label className="text-xs font-bold text-gray-400 uppercase tracking-wider block mb-2">
+              Timestamp
+            </label>
+            <p className="text-sm text-white">{formatTime(block.timestamp)}</p>
+          </div>
+
+          {block.miner && (
+            <div className="bg-gray-800/50 rounded-lg p-4 border border-gray-700">
+              <div className="flex items-center justify-between mb-2">
+                <label className="text-xs font-bold text-gray-400 uppercase tracking-wider">
+                  Miner/Validator
+                </label>
+                <button
+                  onClick={() => copyToClipboard(block.miner, "miner")}
+                  className="hover:text-white transition-colors"
+                >
+                  {copied === "miner" ? (
+                    <Check className="w-4 h-4 text-green-400" />
+                  ) : (
+                    <Copy className="w-4 h-4 text-gray-400" />
+                  )}
+                </button>
+              </div>
+              <code className="text-xs text-gray-300 font-mono break-all">
+                {block.miner}
+              </code>
+            </div>
+          )}
+        </div>
+
+        {/* ContentChain Transactions */}
+        {block.contentChainTxs.length > 0 && (
+          <div className="space-y-3">
+            <h3 className="text-sm font-bold text-purple-400 uppercase tracking-wider flex items-center gap-2">
+              <Shield className="w-4 h-4" />
+              ContentChain Transactions ({block.contentChainTxs.length})
+            </h3>
+            {block.contentChainTxs.map((tx, idx) => (
+              <div
+                key={idx}
+                className="bg-purple-500/10 rounded-lg p-3 border border-purple-500/30"
+              >
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-bold text-purple-300">
+                    {tx.contractName}
+                  </span>
+                  <button
+                    onClick={() => openInEtherscan("tx", tx.hash)}
+                    className="text-purple-400 hover:text-purple-300"
+                  >
+                    <ExternalLink className="w-3 h-3" />
+                  </button>
+                </div>
+                <div className="space-y-1 text-xs">
+                  <div className="flex justify-between">
+                    <span className="text-gray-400">Hash:</span>
+                    <span className="text-purple-300 font-mono">
+                      {formatHash(tx.hash)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-400">From:</span>
+                    <span className="text-blue-300 font-mono">
+                      {formatHash(tx.from)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Etherscan Button */}
+        <motion.button
+          whileHover={{ scale: 1.02 }}
+          whileTap={{ scale: 0.98 }}
+          onClick={() => openInEtherscan("block", block.number)}
+          className="w-full px-6 py-4 bg-gradient-to-r from-purple-600 via-pink-600 to-purple-600 rounded-xl font-bold flex items-center justify-center gap-2 hover:shadow-xl hover:shadow-purple-500/50 transition-all text-white"
+        >
+          <ExternalLink className="w-5 h-5" />
+          View on Etherscan
+        </motion.button>
+      </div>
+    </motion.div>
+  );
+}
+
+// ========== MAIN COMPONENT ==========
+export default function LiveBlockchainChain() {
+  const [blocks, setBlocks] = useState([]);
   const [selectedBlock, setSelectedBlock] = useState(null);
-  const [autoScroll, setAutoScroll] = useState(true);
-  const [displayBlocks, setDisplayBlocks] = useState([]);
-  const [animatingBlocks, setAnimatingBlocks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [isLiveMode, setIsLiveMode] = useState(false);
+  const [fetchProgress, setFetchProgress] = useState("");
+  const [showAddNotification, setShowAddNotification] = useState(false);
   const [chainStats, setChainStats] = useState({
     totalTransactions: 0,
     activeContracts: 5,
@@ -39,12 +630,8 @@ const LiveBlockchainChain = () => {
     latestBlockNumber: 0,
   });
   const [gasPrice, setGasPrice] = useState({ standard: 0 });
-  const [isLiveMode, setIsLiveMode] = useState(false); // Changed to false by default
-  const containerRef = useRef(null);
-  const [fetchProgress, setFetchProgress] = useState("");
-  const [hasInitialData, setHasInitialData] = useState(false);
 
-  // ContentChain Smart Contract Addresses (Sepolia)
+  // Smart Contract Addresses
   const CONTRACTS = {
     ContentNFT: "0x885998D966bA46304EfbE4F2946126A1C4E87953",
     LicenseManager: "0x1C4FE9096Dc0aE04d22f5a7d041A64182FD463D6",
@@ -61,59 +648,30 @@ const LiveBlockchainChain = () => {
     [CONTRACTS.ReviewSystem.toLowerCase()]: "Review System",
   };
 
-  const CONTRACT_ICONS = {
-    [CONTRACTS.ContentNFT.toLowerCase()]: FileText,
-    [CONTRACTS.LicenseManager.toLowerCase()]: Award,
-    [CONTRACTS.ContentVerification.toLowerCase()]: Shield,
-    [CONTRACTS.UserProfile.toLowerCase()]: UserCheck,
-    [CONTRACTS.ReviewSystem.toLowerCase()]: Star,
-  };
-
-  const CONTRACT_COLORS = {
-    [CONTRACTS.ContentNFT.toLowerCase()]:
-      "from-purple-500 via-purple-600 to-purple-700",
-    [CONTRACTS.LicenseManager.toLowerCase()]:
-      "from-blue-500 via-blue-600 to-blue-700",
-    [CONTRACTS.ContentVerification.toLowerCase()]:
-      "from-emerald-500 via-emerald-600 to-emerald-700",
-    [CONTRACTS.UserProfile.toLowerCase()]:
-      "from-pink-500 via-pink-600 to-pink-700",
-    [CONTRACTS.ReviewSystem.toLowerCase()]:
-      "from-amber-500 via-amber-600 to-amber-700",
-  };
-
-  // Initialize Alchemy provider
   const ALCHEMY_API_KEY = import.meta.env.VITE_ALCHEMY_API_KEY;
   const provider = new ethers.providers.JsonRpcProvider(
     `https://eth-sepolia.g.alchemy.com/v2/${ALCHEMY_API_KEY}`
   );
 
-  // Fetch blockchain data - ONLY called manually or when live mode is ON
   const fetchBlockchainData = async () => {
     try {
       setLoading(true);
       setError(null);
       setFetchProgress("Connecting to Sepolia...");
 
-      console.log("🔗 Fetching Sepolia blockchain data via Alchemy...");
-
       const currentBlockNumber = await provider.getBlockNumber();
-      console.log(`📊 Current block number: ${currentBlockNumber}`);
       setFetchProgress(`Latest block: ${currentBlockNumber}`);
 
       const feeData = await provider.getFeeData();
       const gasPriceGwei = feeData.gasPrice
         ? Number(ethers.utils.formatUnits(feeData.gasPrice, "gwei")).toFixed(2)
         : "0";
-      setGasPrice({ standard: gasPriceGwei });
+      setGasPrice({ standard: parseFloat(gasPriceGwei) });
 
       setFetchProgress("Searching for ContentChain transactions...");
 
-      const fromBlock = Math.max(0, currentBlockNumber - 5000);
-
-      console.log(
-        `🔍 Searching blocks ${fromBlock} to ${currentBlockNumber} for ContentChain TXs...`
-      );
+      // Increased search range to capture more ContentChain blocks
+      const fromBlock = Math.max(0, currentBlockNumber - 10000);
 
       const allLogs = [];
       for (const [contractName, contractAddress] of Object.entries(CONTRACTS)) {
@@ -123,53 +681,54 @@ const LiveBlockchainChain = () => {
             toBlock: "latest",
             address: contractAddress,
           });
-          console.log(`  ✅ ${contractName}: ${logs.length} events`);
+          console.log(`${contractName}: ${logs.length} events`);
           allLogs.push(...logs);
         } catch (err) {
-          console.warn(
-            `  ⚠️ Failed to get logs for ${contractName}:`,
-            err.message
-          );
+          console.warn(`Failed to get logs for ${contractName}`);
         }
       }
 
-      console.log(
-        `✅ Total: ${allLogs.length} events across all ContentChain contracts`
-      );
       setFetchProgress(`Found ${allLogs.length} ContentChain events`);
 
       const ccBlockNumbers = [
         ...new Set(allLogs.map((log) => log.blockNumber)),
       ];
-      console.log(
-        `📦 ContentChain transactions in ${ccBlockNumbers.length} unique blocks`
-      );
+
+      console.log("ContentChain block numbers found:", ccBlockNumbers);
 
       const recentBlockNumbers = Array.from(
         { length: 10 },
         (_, i) => currentBlockNumber - i
       );
 
-      const blockNumbersToFetch = [
-        ...new Set([...ccBlockNumbers.slice(-15), ...recentBlockNumbers]),
-      ]
-        .sort((a, b) => a - b) // Sort ascending for sequential animation
-        .slice(0, 20);
-
-      setFetchProgress(`Loading ${blockNumbersToFetch.length} blocks...`);
-      console.log(`📥 Fetching ${blockNumbersToFetch.length} blocks...`);
-
-      const blockPromises = blockNumbersToFetch.map((blockNum) =>
-        provider.getBlock(blockNum, false).catch((err) => {
-          console.warn(`Failed to fetch block ${blockNum}:`, err);
-          return null;
-        })
+      // Known ContentChain blocks to ensure they're included
+      const knownCCBlocks = [9551770];
+      const validKnownBlocks = knownCCBlocks.filter(
+        (blockNum) => blockNum >= fromBlock && blockNum <= currentBlockNumber
       );
 
-      const blocks = await Promise.all(blockPromises);
-      const validBlocks = blocks.filter((block) => block !== null);
+      // Prioritize ContentChain blocks - take last 20 CC blocks + recent 10 blocks + known blocks
+      const blockNumbersToFetch = [
+        ...new Set([
+          ...ccBlockNumbers.slice(-20),
+          ...recentBlockNumbers,
+          ...validKnownBlocks,
+        ]),
+      ]
+        .sort((a, b) => a - b)
+        .slice(-20); // Keep last 20 blocks total
 
-      console.log(`✅ Fetched ${validBlocks.length} blocks`);
+      console.log("Blocks to fetch:", blockNumbersToFetch);
+
+      setFetchProgress(`Loading ${blockNumbersToFetch.length} blocks...`);
+
+      const blockPromises = blockNumbersToFetch.map((blockNum) =>
+        provider.getBlock(blockNum, false).catch(() => null)
+      );
+
+      const fetchedBlocks = await Promise.all(blockPromises);
+      const validBlocks = fetchedBlocks.filter((block) => block !== null);
+
       setFetchProgress("Processing blocks...");
 
       const processedBlocks = [];
@@ -177,20 +736,28 @@ const LiveBlockchainChain = () => {
 
       for (const block of validBlocks) {
         const transactions = block.transactions || [];
-
         const blockLogs = allLogs.filter(
           (log) => log.blockNumber === block.number
         );
-
         const ccTxHashes = new Set(blockLogs.map((log) => log.transactionHash));
 
         const contentChainTxs = [];
+
+        // If there are logs for this block, it has ContentChain activity
+        if (ccTxHashes.size > 0) {
+          console.log(
+            `Block ${block.number} has ${ccTxHashes.size} ContentChain transaction(s)`
+          );
+        }
 
         for (const txHash of ccTxHashes) {
           try {
             const tx = await provider.getTransaction(txHash);
             if (tx && tx.to) {
               const toAddress = tx.to.toLowerCase();
+              const contractName =
+                CONTRACT_NAMES[toAddress] || "ContentChain Contract";
+
               contentChainTxs.push({
                 hash: tx.hash,
                 from: tx.from,
@@ -199,16 +766,25 @@ const LiveBlockchainChain = () => {
                 gasLimit: tx.gasLimit,
                 gasPrice: tx.gasPrice,
                 nonce: tx.nonce,
-                contractName: CONTRACT_NAMES[toAddress],
+                contractName: contractName,
               });
               totalContentChainTxs++;
             }
           } catch (err) {
-            console.warn(`Failed to fetch tx ${txHash}:`, err);
+            console.warn(`Failed to fetch tx ${txHash}:`, err.message);
+            // Even if we can't fetch the transaction details,
+            // we know it exists from the logs, so create a basic entry
+            contentChainTxs.push({
+              hash: txHash,
+              from: "Unknown",
+              to: "ContentChain Contract",
+              contractName: "ContentChain Contract",
+            });
+            totalContentChainTxs++;
           }
         }
 
-        const processedBlock = {
+        processedBlocks.push({
           number: block.number,
           hash: block.hash,
           parentHash: block.parentHash,
@@ -217,24 +793,25 @@ const LiveBlockchainChain = () => {
           transactionCount: transactions.length,
           gasUsed: Number(block.gasUsed),
           gasLimit: Number(block.gasLimit),
-          miner: block.miner,
+          miner: block.miner || "",
           contentChainTxs: contentChainTxs,
           hasContentChain: contentChainTxs.length > 0,
-        };
+        });
 
-        processedBlocks.push(processedBlock);
+        // Log ContentChain blocks for debugging
+        if (contentChainTxs.length > 0) {
+          console.log(
+            `✅ Block ${block.number} has ${contentChainTxs.length} ContentChain transactions`
+          );
+        }
       }
 
-      console.log(
-        `🎯 Found ${totalContentChainTxs} ContentChain transactions across ${
-          processedBlocks.filter((b) => b.hasContentChain).length
-        } blocks`
-      );
-
-      // Sort blocks by number for sequential animation
       processedBlocks.sort((a, b) => a.number - b.number);
 
-      setRealBlocks(processedBlocks);
+      setBlocks(processedBlocks);
+      if (processedBlocks.length > 0) {
+        setSelectedBlock(processedBlocks[processedBlocks.length - 1]);
+      }
 
       setChainStats({
         totalTransactions: totalContentChainTxs,
@@ -245,1240 +822,435 @@ const LiveBlockchainChain = () => {
 
       setFetchProgress("");
       setLoading(false);
-      setHasInitialData(true);
     } catch (err) {
-      console.error("❌ Error fetching blockchain data:", err);
+      console.error("Error fetching blockchain data:", err);
       setError(err.message);
       setFetchProgress("");
       setLoading(false);
     }
   };
 
-  // Initial fetch only once
   useEffect(() => {
     fetchBlockchainData();
   }, []);
 
-  // Auto-refresh ONLY in live mode - every 60 seconds
   useEffect(() => {
-    if (!isLiveMode || !hasInitialData) return;
+    if (!isLiveMode) return;
 
     const interval = setInterval(() => {
-      console.log("🔄 Auto-refreshing blockchain data (Live Mode)...");
       fetchBlockchainData();
-    }, 60000); // 60 seconds - much less aggressive
+    }, 60000);
 
     return () => clearInterval(interval);
-  }, [isLiveMode, hasInitialData]);
+  }, [isLiveMode]);
 
-  // Animate blocks appearing one by one with delay - ONLY NEW BLOCKS
-  useEffect(() => {
-    if (!realBlocks || realBlocks.length === 0) return;
+  // Function to add a sample block with animation
+  const addSampleBlock = () => {
+    if (blocks.length === 0) return;
 
-    const ccBlocks = realBlocks.filter((b) => b.hasContentChain);
-    const otherBlocks = realBlocks.filter((b) => !b.hasContentChain);
+    const lastBlock = blocks[blocks.length - 1];
+    const newBlockNumber = lastBlock.number + 1;
 
-    let blocksToShow;
-    if (ccBlocks.length >= 10) {
-      blocksToShow = ccBlocks.slice(-12);
-    } else {
-      blocksToShow = [...ccBlocks, ...otherBlocks.slice(-5)]
-        .sort((a, b) => a.number - b.number)
-        .slice(-12);
-    }
+    // Create a sample block
+    const sampleBlock = {
+      number: newBlockNumber,
+      hash: `0x${Math.random().toString(16).substr(2, 64)}`,
+      parentHash: lastBlock.hash,
+      timestamp: Math.floor(Date.now() / 1000),
+      transactions: [],
+      transactionCount: Math.floor(Math.random() * 50) + 10,
+      gasUsed: Math.floor(Math.random() * 10000000) + 5000000,
+      gasLimit: 30000000,
+      miner: `0x${Math.random().toString(16).substr(2, 40)}`,
+      contentChainTxs:
+        Math.random() > 0.5
+          ? [
+              {
+                hash: `0x${Math.random().toString(16).substr(2, 64)}`,
+                from: `0x${Math.random().toString(16).substr(2, 40)}`,
+                to: CONTRACTS.ContentNFT,
+                contractName: "Content NFT",
+              },
+            ]
+          : [],
+      hasContentChain: Math.random() > 0.5,
+    };
 
-    // Create a map of current blocks by block number for fast lookup
-    const currentBlockMap = new Map(animatingBlocks.map((b) => [b.number, b]));
+    // Add the new block with animation
+    setBlocks((prevBlocks) => [...prevBlocks, sampleBlock]);
+    setSelectedBlock(sampleBlock);
 
-    // Separate new and existing blocks
-    const newBlocks = [];
-    const updatedBlocks = [];
+    // Update stats
+    setChainStats((prev) => ({
+      ...prev,
+      totalBlocks: prev.totalBlocks + 1,
+      latestBlockNumber: newBlockNumber,
+      totalTransactions:
+        prev.totalTransactions + (sampleBlock.hasContentChain ? 1 : 0),
+    }));
 
-    blocksToShow.forEach((block) => {
-      if (currentBlockMap.has(block.number)) {
-        // Block already exists, keep the reference
-        updatedBlocks.push(currentBlockMap.get(block.number));
-      } else {
-        // This is a new block
-        newBlocks.push(block);
-      }
-    });
-
-    // If there are no changes, don't update state
-    if (
-      newBlocks.length === 0 &&
-      updatedBlocks.length === animatingBlocks.length
-    ) {
-      return;
-    }
-
-    if (newBlocks.length > 0) {
-      console.log(`✨ Adding ${newBlocks.length} new blocks smoothly...`);
-
-      // Add new blocks one by one with delay
-      let currentBlocks = [...updatedBlocks];
-
-      newBlocks.forEach((block, index) => {
-        setTimeout(() => {
-          setAnimatingBlocks((prev) => {
-            // Double-check block doesn't exist
-            if (prev.some((b) => b.number === block.number)) return prev;
-            // Add new block and sort by block number
-            return [...prev, block].sort((a, b) => a.number - b.number);
-          });
-        }, index * 600); // 600ms delay between each new block
-      });
-    } else if (updatedBlocks.length < animatingBlocks.length) {
-      // Some blocks were removed (older blocks dropped off)
-      console.log(`🔄 Updating block list (${updatedBlocks.length} blocks)...`);
-      setAnimatingBlocks(updatedBlocks);
-    }
-
-    setDisplayBlocks(blocksToShow);
-  }, [realBlocks]);
-
-  // Auto-scroll to latest block as they appear
-  useEffect(() => {
-    if (autoScroll && animatingBlocks.length > 0 && containerRef.current) {
-      setTimeout(() => {
-        if (containerRef.current) {
-          containerRef.current.scrollTo({
-            left: containerRef.current.scrollWidth,
-            behavior: "smooth",
-          });
-        }
-      }, 100);
-    }
-  }, [animatingBlocks, autoScroll]);
-
-  const getBlockColor = (block) => {
-    if (block.hasContentChain && block.contentChainTxs.length > 0) {
-      const firstTx = block.contentChainTxs[0];
-      const toAddress = firstTx.to?.toLowerCase();
-      return (
-        CONTRACT_COLORS[toAddress] ||
-        "from-purple-500 via-purple-600 to-purple-700"
-      );
-    }
-
-    const txCount = block.transactionCount;
-    if (txCount === 0) return "from-gray-600 via-gray-700 to-gray-800";
-    if (txCount < 10) return "from-slate-500 via-slate-600 to-slate-700";
-    if (txCount < 50) return "from-slate-400 via-slate-500 to-slate-600";
-    return "from-slate-300 via-slate-400 to-slate-500";
+    // Show notification
+    setShowAddNotification(true);
+    setTimeout(() => setShowAddNotification(false), 3000);
   };
-
-  const getBlockIcon = (block) => {
-    if (block.hasContentChain && block.contentChainTxs.length > 0) {
-      const firstTx = block.contentChainTxs[0];
-      const toAddress = firstTx.to?.toLowerCase();
-      return CONTRACT_ICONS[toAddress] || Blocks;
-    }
-    return Blocks;
-  };
-
-  const formatTimestamp = (timestamp) => {
-    if (!timestamp) return "N/A";
-    const date = new Date(timestamp * 1000);
-    const now = new Date();
-    const diff = Math.floor((now - date) / 1000);
-
-    if (diff < 60) return `${diff}s ago`;
-    if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
-    if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
-    return date.toLocaleTimeString();
-  };
-
-  const formatHash = (hash) => {
-    if (!hash) return "N/A";
-    return `${hash.slice(0, 10)}...${hash.slice(-8)}`;
-  };
-
-  const openInEtherscan = (type, value) => {
-    const baseUrl = "https://sepolia.etherscan.io";
-    if (type === "block") {
-      window.open(`${baseUrl}/block/${value}`, "_blank");
-    } else if (type === "tx") {
-      window.open(`${baseUrl}/tx/${value}`, "_blank");
-    } else if (type === "address") {
-      window.open(`${baseUrl}/address/${value}`, "_blank");
-    }
-  };
-
-  const scrollLeft = () => {
-    if (containerRef.current) {
-      containerRef.current.scrollBy({ left: -300, behavior: "smooth" });
-    }
-  };
-
-  const scrollRight = () => {
-    if (containerRef.current) {
-      containerRef.current.scrollBy({ left: 300, behavior: "smooth" });
-    }
-  };
-
-  const BlockCard = React.memo(
-    ({ block, isLatest }) => {
-      const transactionHeights = useMemo(() => {
-        const totalTransactions = block.transactionCount ?? 0;
-        const count = Math.min(
-          totalTransactions > 0 ? totalTransactions : 12,
-          24
-        );
-
-        if (count === 0) {
-          return [];
-        }
-
-        const txHashes = Array.isArray(block.transactions)
-          ? block.transactions
-          : [];
-
-        return Array.from({ length: count }, (_, idx) => {
-          const seedSource = txHashes[idx] || `${block.hash}-${idx}`;
-          const seedSlice = seedSource.slice(-6);
-          const seed = parseInt(seedSlice, 16) || 0;
-          // Produce visible variation while keeping heights within bounds
-          return 35 + (seed % 60);
-        });
-      }, [block.hash, block.transactionCount, block.transactions]);
-
-      const graphData = transactionHeights.length
-        ? transactionHeights
-        : Array(12).fill(35);
-
-      const minGraphValue = Math.min(...graphData, 0);
-      const maxGraphValue = Math.max(...graphData, 100);
-      const sparklinePoints = graphData
-        .map((value, idx) => {
-          const normalized =
-            maxGraphValue === minGraphValue
-              ? 0.5
-              : (value - minGraphValue) / (maxGraphValue - minGraphValue);
-          const x = (idx / Math.max(graphData.length - 1, 1)) * 100;
-          const y = 95 - normalized * 80;
-          return `${x},${y}`;
-        })
-        .join(" ");
-
-      const totalTransactions = block.transactionCount ?? 0;
-      const contentChainCount = block.contentChainTxs.length;
-
-      const color = getBlockColor(block);
-      const Icon = getBlockIcon(block);
-      const isSelected = selectedBlock?.number === block.number;
-
-      return (
-        <motion.div
-          layout
-          initial={{ opacity: 0, scale: 0.5, x: -50 }}
-          animate={{ opacity: 1, scale: 1, x: 0 }}
-          exit={{ opacity: 0, scale: 0.5, x: 50 }}
-          transition={{
-            layout: { duration: 0.3, ease: "easeInOut" },
-            opacity: { duration: 0.4 },
-            scale: {
-              type: "spring",
-              stiffness: 100,
-              damping: 15,
-              duration: 0.5,
-            },
-            x: {
-              type: "spring",
-              stiffness: 100,
-              damping: 15,
-            },
-          }}
-          className="relative flex items-center flex-shrink-0"
-          style={{ perspective: "1500px" }}
-        >
-          {/* Block Box with enhanced 3D effect */}
-          <motion.div
-            whileHover={{ scale: 1.08, y: -15, rotateY: 8, rotateX: 5 }}
-            onClick={() => setSelectedBlock(isSelected ? null : block)}
-            className={`relative cursor-pointer w-72 h-80 ${
-              isSelected
-                ? "ring-4 ring-purple-400 ring-offset-4 ring-offset-gray-900"
-                : ""
-            }`}
-            style={{ transformStyle: "preserve-3d" }}
-          >
-            {/* Latest Block Badge */}
-            {isLatest && (
-              <motion.div
-                className="absolute -top-5 left-1/2 transform -translate-x-1/2 z-20"
-                initial={{ opacity: 0, y: -20 }}
-                animate={{ opacity: 1, y: 0, scale: [1, 1.2, 1] }}
-                transition={{ duration: 0.8, delay: 0.5 }}
-              >
-                <div className="bg-gradient-to-r from-green-400 via-green-500 to-emerald-500 px-5 py-2 rounded-full text-sm font-black text-white shadow-2xl shadow-green-500/60 flex items-center gap-2 border-2 border-green-300/50">
-                  <Zap className="w-4 h-4" fill="currentColor" />
-                  LATEST BLOCK
-                </div>
-              </motion.div>
-            )}
-
-            {/* ContentChain Badge */}
-            {block.hasContentChain && (
-              <motion.div
-                className="absolute -top-5 -right-4 z-20"
-                initial={{ opacity: 0, scale: 0, rotate: -180 }}
-                animate={{ opacity: 1, scale: 1, rotate: 0 }}
-                transition={{ delay: 0.3, type: "spring", stiffness: 200 }}
-              >
-                <div className="bg-gradient-to-br from-purple-400 via-purple-500 to-pink-500 px-4 py-1.5 rounded-full text-sm font-black text-white shadow-2xl shadow-purple-500/60 border-2 border-purple-300/50">
-                  {block.contentChainTxs.length} CC TX
-                </div>
-              </motion.div>
-            )}
-
-            {/* Block Body */}
-            <div
-              className={`h-full glass-premium rounded-2xl border-2 ${
-                block.hasContentChain
-                  ? "border-purple-400/60 shadow-2xl shadow-purple-500/40"
-                  : "border-gray-600/40 shadow-2xl shadow-gray-700/30"
-              } p-6 flex flex-col justify-between bg-gradient-to-br ${color} relative overflow-hidden`}
-            >
-              {/* Animated Grid Background */}
-              <motion.div
-                className="absolute inset-0 opacity-10"
-                animate={{
-                  backgroundPosition: ["0% 0%", "100% 100%"],
-                }}
-                transition={{ duration: 25, repeat: Infinity, ease: "linear" }}
-                style={{
-                  backgroundImage:
-                    "repeating-linear-gradient(45deg, transparent, transparent 15px, rgba(255,255,255,.3) 15px, rgba(255,255,255,.3) 30px)",
-                  backgroundSize: "200% 200%",
-                }}
-              />
-
-              {/* Glowing orbs */}
-              {block.hasContentChain && (
-                <>
-                  <motion.div
-                    className="absolute -top-10 -right-10 w-40 h-40 bg-purple-400 rounded-full blur-3xl opacity-25"
-                    animate={{
-                      scale: [1, 1.3, 1],
-                      opacity: [0.25, 0.4, 0.25],
-                    }}
-                    transition={{ duration: 4, repeat: Infinity }}
-                  />
-                  <motion.div
-                    className="absolute -bottom-10 -left-10 w-40 h-40 bg-pink-400 rounded-full blur-3xl opacity-20"
-                    animate={{
-                      scale: [1, 1.2, 1],
-                      opacity: [0.2, 0.35, 0.2],
-                    }}
-                    transition={{ duration: 5, repeat: Infinity, delay: 1 }}
-                  />
-                </>
-              )}
-
-              {/* Block Header */}
-              <div className="relative z-10">
-                <div className="flex items-center justify-between mb-4">
-                  <div className="flex items-center gap-3">
-                    <motion.div
-                      className="w-12 h-12 bg-white/10 backdrop-blur-sm rounded-xl flex items-center justify-center border border-white/20"
-                      animate={
-                        block.hasContentChain ? { rotate: [0, 360] } : {}
-                      }
-                      transition={{
-                        duration: 4,
-                        repeat: Infinity,
-                        ease: "linear",
-                      }}
-                    >
-                      <Icon className="w-6 h-6 text-white drop-shadow-lg" />
-                    </motion.div>
-                    <div>
-                      <span className="text-xs text-white/70 font-bold uppercase tracking-wider">
-                        Block
-                      </span>
-                    </div>
-                  </div>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      openInEtherscan("block", block.number);
-                    }}
-                    className="p-2 hover:bg-white/20 rounded-xl transition-all duration-300 backdrop-blur-sm border border-white/10"
-                  >
-                    <ExternalLink className="w-4 h-4 text-white drop-shadow-lg" />
-                  </button>
-                </div>
-
-                <div className="mb-5">
-                  <motion.p
-                    className="text-4xl font-black text-white mb-2 drop-shadow-lg"
-                    initial={{ scale: 0 }}
-                    animate={{ scale: 1 }}
-                    transition={{ delay: 0.2, type: "spring" }}
-                  >
-                    #{block.number}
-                  </motion.p>
-                  <p className="text-sm text-white/80 flex items-center gap-2 font-semibold">
-                    <Clock className="w-4 h-4" />
-                    {formatTimestamp(block.timestamp)}
-                  </p>
-                </div>
-
-                {/* Block Stats */}
-                <div className="space-y-3 mb-4">
-                  <div className="flex items-center justify-between text-sm bg-white/10 backdrop-blur-sm rounded-lg p-2.5 border border-white/10">
-                    <span className="text-white/80 font-semibold">
-                      Total TXs
-                    </span>
-                    <span className="text-white font-black text-lg">
-                      {block.transactionCount}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between text-sm bg-white/10 backdrop-blur-sm rounded-lg p-2.5 border border-white/10">
-                    <span className="text-white/80 font-semibold">
-                      Gas Used
-                    </span>
-                    <span className="text-white font-black text-lg">
-                      {((block.gasUsed / block.gasLimit) * 100).toFixed(1)}%
-                    </span>
-                  </div>
-                  {block.hasContentChain && (
-                    <div className="flex items-center justify-between text-sm bg-purple-400/20 backdrop-blur-sm rounded-lg p-2.5 border border-purple-300/30">
-                      <span className="text-white font-semibold">CC TXs</span>
-                      <motion.span
-                        className="text-white font-black text-lg"
-                        animate={{ scale: [1, 1.15, 1] }}
-                        transition={{ duration: 2, repeat: Infinity }}
-                      >
-                        {block.contentChainTxs.length}
-                      </motion.span>
-                    </div>
-                  )}
-                </div>
-
-                {/* Contract Names */}
-                {block.hasContentChain && (
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    {[
-                      ...new Set(
-                        block.contentChainTxs.map((tx) => tx.contractName)
-                      ),
-                    ].map((name, i) => (
-                      <motion.span
-                        key={i}
-                        initial={{ scale: 0 }}
-                        animate={{ scale: 1 }}
-                        transition={{ delay: 0.4 + i * 0.1 }}
-                        className="text-xs px-3 py-1.5 bg-purple-400/30 text-white rounded-full border border-purple-300/40 backdrop-blur-sm font-bold"
-                      >
-                        {name}
-                      </motion.span>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Transaction Activity - ALWAYS VISIBLE */}
-              <div className="relative z-10 mt-auto pt-5">
-                <div className="flex items-center justify-between mb-3">
-                  <p className="text-xs text-white/90 font-black uppercase tracking-wide flex items-center gap-2">
-                    <Activity className="w-4 h-4" />
-                    TX Activity
-                  </p>
-                  <span className="text-xs text-white/70 font-bold">
-                    {totalTransactions} Total
-                  </span>
-                </div>
-                <div className="relative">
-                  {graphData.length > 0 ? (
-                    <>
-                      <svg
-                        viewBox="0 0 100 100"
-                        preserveAspectRatio="none"
-                        className="absolute inset-0 w-full h-full opacity-60"
-                      >
-                        <defs>
-                          <linearGradient
-                            id={`spark-${block.number}`}
-                            x1="0%"
-                            y1="0%"
-                            x2="100%"
-                            y2="0%"
-                          >
-                            <stop
-                              offset="0%"
-                              stopColor="rgba(168, 85, 247, 0.65)"
-                            />
-                            <stop
-                              offset="100%"
-                              stopColor="rgba(236, 72, 153, 0.65)"
-                            />
-                          </linearGradient>
-                        </defs>
-                        <polyline
-                          fill="none"
-                          stroke={`url(#spark-${block.number})`}
-                          strokeWidth="1.8"
-                          points={sparklinePoints}
-                          strokeLinejoin="round"
-                          strokeLinecap="round"
-                        />
-                      </svg>
-                      <div className="flex items-end gap-1 h-24 bg-black/40 rounded-xl p-3 backdrop-blur-sm border-2 border-white/20 overflow-hidden relative">
-                        {graphData.map((height, i) => {
-                          const isCC = i < contentChainCount;
-                          return (
-                            <motion.div
-                              key={`tx-${block.number}-${i}`}
-                              className={`flex-1 rounded-t-lg min-w-[4px] ${
-                                isCC
-                                  ? "bg-gradient-to-t from-purple-600 via-purple-400 to-pink-300 shadow-lg shadow-purple-400/70 border-t-2 border-pink-200"
-                                  : "bg-gradient-to-t from-gray-300 via-gray-100 to-white shadow-md"
-                              }`}
-                              initial={{ height: 0, opacity: 0, scaleY: 0 }}
-                              animate={{
-                                height: `${height}%`,
-                                opacity: 1,
-                                scaleY: 1,
-                              }}
-                              whileHover={{
-                                scale: 1.25,
-                                height: "98%",
-                                zIndex: 10,
-                                boxShadow: isCC
-                                  ? "0 0 18px rgba(168, 85, 247, 0.8)"
-                                  : "0 0 12px rgba(255, 255, 255, 0.6)",
-                              }}
-                              transition={{
-                                delay: i * 0.035,
-                                duration: 0.65,
-                                type: "spring",
-                                stiffness: 140,
-                                damping: 14,
-                              }}
-                              title={
-                                isCC
-                                  ? `ContentChain TX ${i + 1}`
-                                  : `Regular TX ${i + 1}`
-                              }
-                            />
-                          );
-                        })}
-                      </div>
-                    </>
-                  ) : (
-                    <div className="h-24 bg-black/30 rounded-xl flex items-center justify-center border-2 border-white/10">
-                      <div className="text-center">
-                        <p className="text-white/40 text-xs font-semibold">
-                          No transactions
-                        </p>
-                        <p className="text-white/20 text-[10px] mt-1">
-                          Empty block
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                </div>
-                {contentChainCount > 0 && (
-                  <div className="mt-3 bg-purple-500/20 border border-purple-400/40 rounded-lg px-3 py-2 flex items-center justify-between">
-                    <p className="text-xs text-purple-200 font-bold flex items-center gap-1">
-                      <span className="w-2 h-2 bg-purple-400 rounded-full animate-pulse"></span>
-                      ContentChain
-                    </p>
-                    <span className="text-sm text-purple-100 font-black">
-                      {contentChainCount} TX
-                    </span>
-                  </div>
-                )}
-              </div>
-
-              {/* Block Hash */}
-              <div className="relative z-10 mt-4 pt-4 border-t border-white/20">
-                <div className="flex items-center gap-2 mb-2">
-                  <Hash className="w-4 h-4 text-white/70" />
-                  <span className="text-xs text-white/70 font-bold uppercase tracking-wide">
-                    Block Hash
-                  </span>
-                </div>
-                <p className="text-xs font-mono text-white/90 truncate bg-white/10 px-3 py-1.5 rounded-lg backdrop-blur-sm">
-                  {formatHash(block.hash)}
-                </p>
-              </div>
-            </div>
-          </motion.div>
-
-          {/* Chain Link Connector - Animated (show if not the latest block) */}
-          {!isLatest && (
-            <div className="relative flex items-center mx-3">
-              {/* Connection Line with animation */}
-              <motion.div
-                className="w-20 h-1.5 bg-gradient-to-r from-purple-400 via-purple-300 to-purple-400 relative overflow-hidden rounded-full shadow-lg shadow-purple-400/50"
-                initial={{ scaleX: 0, opacity: 0 }}
-                animate={{ scaleX: 1, opacity: 1 }}
-                transition={{
-                  delay: 0.5,
-                  duration: 0.8,
-                  ease: "easeOut",
-                }}
-              >
-                {/* Flowing light effect */}
-                <motion.div
-                  className="absolute inset-0 bg-gradient-to-r from-transparent via-white to-transparent"
-                  initial={{ x: "-100%" }}
-                  animate={{ x: "200%" }}
-                  transition={{
-                    duration: 1.5,
-                    delay: 0.5,
-                  }}
-                />
-              </motion.div>
-
-              {/* Chain Link Icon */}
-              <motion.div
-                className="absolute left-1/2 top-1/2 transform -translate-x-1/2 -translate-y-1/2"
-                initial={{ scale: 0, rotate: -180 }}
-                animate={{ scale: 1, rotate: 0 }}
-                transition={{
-                  delay: 0.6,
-                  type: "spring",
-                  stiffness: 200,
-                }}
-              >
-                <div className="w-10 h-10 bg-gradient-to-br from-gray-800 to-gray-900 rounded-full flex items-center justify-center border-2 border-purple-400 shadow-xl shadow-purple-400/60">
-                  <LinkIcon className="w-5 h-5 text-purple-300" />
-                </div>
-              </motion.div>
-
-              {/* Particle traveling along the link */}
-              <motion.div
-                className="absolute left-0 w-2.5 h-2.5 bg-purple-300 rounded-full shadow-lg shadow-purple-300/80"
-                initial={{ x: 0, opacity: 0 }}
-                animate={{ x: 80, opacity: [0, 1, 0] }}
-                transition={{
-                  duration: 1.2,
-                  delay: 0.7,
-                  ease: "easeInOut",
-                }}
-              />
-            </div>
-          )}
-        </motion.div>
-      );
-    },
-    (prevProps, nextProps) => {
-      // Prevent re-render if the block data hasn't changed
-      // Return true to SKIP re-render, false to re-render
-      const shouldSkip =
-        prevProps.block.number === nextProps.block.number &&
-        prevProps.isLatest === nextProps.isLatest;
-
-      return shouldSkip;
-    }
-  );
-
-  BlockCard.displayName = "BlockCard";
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-950 via-purple-950/30 to-gray-950 p-6 md:p-10">
-      <div className="max-w-full mx-auto space-y-8">
-        {/* Header */}
-        <motion.div
-          initial={{ opacity: 0, y: -30 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="text-center"
-        >
-          <div className="flex items-center justify-center gap-4 mb-6">
-            <motion.div
-              animate={{ rotate: [0, 360] }}
-              transition={{ duration: 5, repeat: Infinity, ease: "linear" }}
-            >
-              <div className="w-20 h-20 md:w-24 md:h-24 bg-gradient-to-br from-purple-500 to-pink-500 rounded-2xl flex items-center justify-center shadow-2xl shadow-purple-500/50">
-                <Blocks className="w-10 h-10 md:w-12 md:h-12 text-white" />
+    <main className="w-full h-screen bg-gradient-to-br from-slate-950 via-purple-950/40 to-slate-950 overflow-hidden relative">
+      {/* Animated Background Grid */}
+      <div className="absolute inset-0 bg-[linear-gradient(to_right,#4f4f4f12_1px,transparent_1px),linear-gradient(to_bottom,#4f4f4f12_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_50%,#000_70%,transparent_100%)]" />
+
+      {/* Gradient Orbs */}
+      <div className="absolute top-0 -left-4 w-96 h-96 bg-purple-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob" />
+      <div className="absolute top-0 -right-4 w-96 h-96 bg-pink-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob animation-delay-2000" />
+      <div className="absolute -bottom-8 left-20 w-96 h-96 bg-blue-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob animation-delay-4000" />
+
+      {/* Header */}
+      <header className="w-full h-20 bg-gradient-to-r from-gray-900/70 via-purple-900/50 to-gray-900/70 backdrop-blur-2xl border-b border-purple-500/30 flex items-center justify-between px-8 relative z-10 shadow-lg shadow-purple-500/10">
+        <div className="flex items-center gap-4">
+          <div className="w-12 h-12 bg-gradient-to-br from-purple-500 to-pink-500 rounded-xl flex items-center justify-center shadow-lg shadow-purple-500/50">
+            <Blocks className="w-6 h-6 text-white" />
+          </div>
+          <div className="flex flex-col gap-1">
+            <h1 className="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-purple-400 via-pink-400 to-purple-400 animate-gradient">
+              ContentChain Live Explorer
+            </h1>
+            <p className="text-xs text-gray-400 font-medium">
+              <span className="text-purple-400">{blocks.length}</span> blocks •
+              <span className="text-pink-400 ml-1">
+                {chainStats.totalTransactions}
+              </span>{" "}
+              CC transactions •
+              <span className="text-blue-400 ml-1">Sepolia Network</span>
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-4">
+          {/* Live Stats */}
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-blue-500/10 to-blue-600/10 rounded-xl border border-blue-500/30 backdrop-blur-sm shadow-lg shadow-blue-500/10">
+              <Activity className="w-4 h-4 text-blue-400" />
+              <div className="flex flex-col">
+                <span className="text-[10px] text-gray-400 uppercase tracking-wider">
+                  Block
+                </span>
+                <span className="text-sm font-bold text-blue-300">
+                  #{chainStats.latestBlockNumber}
+                </span>
               </div>
-            </motion.div>
-          </div>
-          <h1 className="text-4xl md:text-6xl font-black bg-gradient-to-r from-purple-300 via-pink-300 to-purple-300 bg-clip-text text-transparent mb-5 md:mb-6 tracking-tight">
-            ContentChain Live Blockchain
-          </h1>
-          <p className="text-lg md:text-2xl text-gray-300 max-w-4xl mx-auto mb-6 md:mb-8 px-4 font-medium">
-            Watch blocks connect in real-time as they form the blockchain
-          </p>
-
-          {/* Live Stats Bar */}
-          <div className="flex items-center justify-center gap-6 md:gap-10 text-sm md:text-base flex-wrap">
-            <div className="flex items-center gap-3 glass-premium px-5 py-3 rounded-full border border-white/10">
-              <motion.div
-                className="w-3 h-3 md:w-4 md:h-4 bg-green-400 rounded-full shadow-lg shadow-green-400/60"
-                animate={{
-                  opacity: isLiveMode ? [1, 0.4, 1] : 1,
-                  scale: isLiveMode ? [1, 1.2, 1] : 1,
-                }}
-                transition={{ duration: 2, repeat: Infinity }}
-              />
-              <span className="text-gray-200 font-bold">
-                {isLiveMode ? "Live Mode" : "Static Mode"}
-              </span>
             </div>
-            <div className="flex items-center gap-3 glass-premium px-5 py-3 rounded-full border border-white/10">
-              <Activity className="w-4 h-4 md:w-5 md:h-5 text-blue-400" />
-              <span className="text-gray-200 font-bold">
-                Block #{chainStats.latestBlockNumber}
-              </span>
-            </div>
-            <div className="flex items-center gap-3 glass-premium px-5 py-3 rounded-full border border-white/10">
-              <Database className="w-4 h-4 md:w-5 md:h-5 text-purple-400" />
-              <span className="text-gray-200 font-bold">
-                {chainStats.totalTransactions} CC TXs
-              </span>
-            </div>
-            <div className="flex items-center gap-3 glass-premium px-5 py-3 rounded-full border border-white/10">
-              <Zap className="w-4 h-4 md:w-5 md:h-5 text-yellow-400" />
-              <span className="text-gray-200 font-bold">
-                {gasPrice.standard} Gwei
-              </span>
+            <div className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-yellow-500/10 to-orange-600/10 rounded-xl border border-yellow-500/30 backdrop-blur-sm shadow-lg shadow-yellow-500/10">
+              <Zap className="w-4 h-4 text-yellow-400" />
+              <div className="flex flex-col">
+                <span className="text-[10px] text-gray-400 uppercase tracking-wider">
+                  Gas
+                </span>
+                <span className="text-sm font-bold text-yellow-300">
+                  {gasPrice.standard} Gwei
+                </span>
+              </div>
             </div>
           </div>
-        </motion.div>
 
-        {/* Controls */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="flex items-center justify-center gap-3 md:gap-5 flex-wrap"
-        >
+          {/* Controls */}
+          <div className="h-10 w-px bg-gray-700/50" />
+
           <button
             onClick={() => setIsLiveMode(!isLiveMode)}
-            className={`px-6 md:px-8 py-3 md:py-4 rounded-2xl font-black flex items-center gap-3 transition-all text-sm md:text-base shadow-xl ${
+            className={`px-5 py-2.5 rounded-xl font-bold flex items-center gap-2 transition-all shadow-lg ${
               isLiveMode
-                ? "bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 text-white shadow-green-500/50"
-                : "glass-premium border border-white/10 text-gray-200 hover:bg-white/10"
+                ? "bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-500 hover:to-emerald-500 text-white shadow-green-500/30"
+                : "bg-gradient-to-r from-gray-800 to-gray-700 hover:from-gray-700 hover:to-gray-600 text-gray-300 shadow-gray-900/50"
             }`}
           >
             {isLiveMode ? (
               <>
-                <Pause className="w-5 h-5 md:w-6 md:h-6" />
-                <span className="hidden md:inline">
-                  Stop Live Updates (60s)
+                <Pause className="w-4 h-4" />
+                <span className="relative">
+                  Live
+                  <span className="absolute -top-1 -right-2 flex h-2 w-2">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500"></span>
+                  </span>
                 </span>
-                <span className="md:hidden">Stop Live</span>
               </>
             ) : (
               <>
-                <Play className="w-5 h-5 md:w-6 md:h-6" />
-                <span className="hidden md:inline">Enable Live Updates</span>
-                <span className="md:hidden">Go Live</span>
+                <Play className="w-4 h-4" />
+                Static
               </>
             )}
-          </button>
-
-          <button
-            onClick={() => setAutoScroll(!autoScroll)}
-            className={`px-6 md:px-8 py-3 md:py-4 rounded-2xl font-black flex items-center gap-3 transition-all text-sm md:text-base shadow-xl ${
-              autoScroll
-                ? "bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white shadow-purple-500/50"
-                : "glass-premium border border-white/10 text-gray-200 hover:bg-white/10"
-            }`}
-          >
-            <Activity className="w-5 h-5 md:w-6 md:h-6" />
-            <span className="hidden md:inline">
-              {autoScroll ? "Auto-Scroll ON" : "Auto-Scroll OFF"}
-            </span>
-            <span className="md:hidden">{autoScroll ? "Auto" : "Manual"}</span>
           </button>
 
           <button
             onClick={fetchBlockchainData}
             disabled={loading}
-            className="px-6 md:px-8 py-3 md:py-4 glass-premium rounded-2xl font-black flex items-center gap-3 transition-all disabled:opacity-50 text-sm md:text-base border border-white/10 text-gray-200 hover:bg-white/10 shadow-xl"
+            className="px-5 py-2.5 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 rounded-xl font-bold flex items-center gap-2 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-purple-500/30"
           >
             {loading ? (
-              <>
-                <Loader2 className="w-5 h-5 md:w-6 md:h-6 animate-spin" />
-                <span className="hidden md:inline">Loading...</span>
-              </>
+              <Loader2 className="w-4 h-4 animate-spin" />
             ) : (
-              <>
-                <RotateCcw className="w-5 h-5 md:w-6 md:h-6" />
-                <span className="hidden md:inline">Refresh Chain</span>
-                <span className="md:hidden">Refresh</span>
-              </>
+              <RotateCcw className="w-4 h-4" />
             )}
+            Refresh
           </button>
-        </motion.div>
 
-        {/* Progress Indicator */}
-        {loading && fetchProgress && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            className="text-center"
+          <button
+            onClick={addSampleBlock}
+            disabled={loading || blocks.length === 0}
+            className="px-5 py-2.5 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 rounded-xl font-bold flex items-center gap-2 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-cyan-500/30 hover:shadow-cyan-500/50 hover:scale-105"
           >
-            <div className="glass-premium px-6 py-3 rounded-full inline-flex items-center gap-3 border border-purple-400/30">
-              <Loader2 className="w-5 h-5 text-purple-400 animate-spin" />
-              <p className="text-purple-300 text-sm font-bold">
-                {fetchProgress}
+            <Plus className="w-4 h-4" />
+            Add Sample Block
+          </button>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <div className="flex w-full h-[calc(100vh-80px)] relative">
+        {/* Loading State */}
+        {loading && blocks.length === 0 && (
+          <div className="flex-1 flex items-center justify-center">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.8 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="text-center"
+            >
+              <div className="relative mb-6">
+                <Loader2 className="w-20 h-20 text-purple-400 animate-spin mx-auto" />
+                <div className="absolute inset-0 blur-xl bg-purple-500/30 animate-pulse" />
+              </div>
+              <motion.p
+                animate={{ opacity: [0.5, 1, 0.5] }}
+                transition={{ duration: 2, repeat: Infinity }}
+                className="text-gray-300 text-xl font-bold mb-2"
+              >
+                {fetchProgress || "Loading blockchain data..."}
+              </motion.p>
+              <p className="text-gray-500 text-sm">
+                Fetching blocks from Sepolia network
               </p>
-            </div>
-          </motion.div>
+              <div className="mt-6 flex items-center justify-center gap-2">
+                <div
+                  className="w-2 h-2 bg-purple-500 rounded-full animate-bounce"
+                  style={{ animationDelay: "0ms" }}
+                ></div>
+                <div
+                  className="w-2 h-2 bg-pink-500 rounded-full animate-bounce"
+                  style={{ animationDelay: "150ms" }}
+                ></div>
+                <div
+                  className="w-2 h-2 bg-blue-500 rounded-full animate-bounce"
+                  style={{ animationDelay: "300ms" }}
+                ></div>
+              </div>
+            </motion.div>
+          </div>
         )}
 
         {/* Error State */}
         {error && (
-          <motion.div
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="glass-premium border-2 border-red-400/50 rounded-2xl p-6 flex items-start gap-4 shadow-2xl shadow-red-500/20"
-          >
-            <AlertCircle className="w-6 h-6 text-red-400 flex-shrink-0 mt-0.5" />
-            <div>
-              <p className="text-red-400 font-black mb-2 text-lg">
+          <div className="flex-1 flex items-center justify-center">
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="text-center max-w-md"
+            >
+              <div className="relative mb-6">
+                <AlertCircle className="w-20 h-20 text-red-400 mx-auto" />
+                <div className="absolute inset-0 blur-xl bg-red-500/30 animate-pulse" />
+              </div>
+              <p className="text-red-400 font-bold text-2xl mb-3">
                 Error Loading Data
               </p>
-              <p className="text-red-300 text-sm mb-3">{error}</p>
-              <p className="text-red-300/80 text-xs">
-                Please check your Alchemy API key in .env file
-                (VITE_ALCHEMY_API_KEY)
+              <p className="text-gray-400 text-sm bg-gray-800/50 px-4 py-3 rounded-lg border border-red-500/30 mb-6">
+                {error}
               </p>
-            </div>
-          </motion.div>
-        )}
-
-        {/* Loading State */}
-        {loading && animatingBlocks.length === 0 && !error && (
-          <div className="flex items-center justify-center py-24">
-            <div className="text-center">
-              <motion.div
-                animate={{ rotate: 360 }}
-                transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
-                className="w-20 h-20 border-4 border-purple-400 border-t-transparent rounded-full mx-auto mb-6"
-              />
-              <p className="text-gray-200 text-xl font-bold mb-3">
-                Scanning Sepolia blockchain...
-              </p>
-              <p className="text-gray-400 text-base">
-                {fetchProgress || "Looking for ContentChain transactions"}
-              </p>
-            </div>
-          </div>
-        )}
-
-        {/* No Data State */}
-        {!loading && animatingBlocks.length === 0 && !error && (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="flex items-center justify-center py-24"
-          >
-            <div className="text-center glass-premium p-12 rounded-3xl border border-yellow-400/30 shadow-2xl shadow-yellow-500/20 max-w-3xl mx-4">
-              <motion.div
-                animate={{ rotate: [0, 10, -10, 0] }}
-                transition={{ duration: 2, repeat: Infinity }}
-              >
-                <AlertCircle className="w-24 h-24 text-yellow-400 mx-auto mb-8" />
-              </motion.div>
-              <h3 className="text-gray-100 text-3xl font-black mb-6">
-                No ContentChain Transactions Found
-              </h3>
-              <p className="text-gray-300 text-lg leading-relaxed mb-6">
-                We searched the last 5,000 blocks but didn't find any
-                transactions to your ContentChain contracts.
-              </p>
-              <div className="bg-purple-500/10 border border-purple-400/30 rounded-2xl p-6 mb-6">
-                <p className="text-purple-200 font-bold text-lg mb-2">
-                  💡 How to see your transactions here:
-                </p>
-                <ul className="text-purple-300 text-left space-y-2 max-w-xl mx-auto">
-                  <li className="flex items-start gap-2">
-                    <span className="text-purple-400 mt-1">•</span>
-                    <span>Upload content to ContentChain</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <span className="text-purple-400 mt-1">•</span>
-                    <span>Purchase a license from the marketplace</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <span className="text-purple-400 mt-1">•</span>
-                    <span>Interact with any ContentChain smart contract</span>
-                  </li>
-                </ul>
-              </div>
               <button
                 onClick={fetchBlockchainData}
-                className="px-8 py-4 bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white font-black rounded-2xl transition-all shadow-xl shadow-purple-500/50 flex items-center gap-3 mx-auto"
+                className="px-6 py-3 bg-gradient-to-r from-red-600 to-pink-600 hover:from-red-500 hover:to-pink-500 rounded-xl font-bold flex items-center gap-2 mx-auto transition-all shadow-lg shadow-red-500/30"
               >
                 <RotateCcw className="w-5 h-5" />
-                Refresh to Check Again
+                Try Again
               </button>
+            </motion.div>
+          </div>
+        )}
+
+        {/* 3D Scene */}
+        {!loading && !error && blocks.length > 0 && (
+          <>
+            <div className="flex-1 relative">
+              <BlockchainScene
+                blocks={blocks}
+                selectedBlock={selectedBlock}
+                onSelectBlock={setSelectedBlock}
+              />
+
+              {/* Legend */}
+              <div className="absolute top-6 left-6 bg-gradient-to-br from-gray-900/90 to-gray-800/90 backdrop-blur-2xl px-5 py-4 rounded-2xl border border-purple-500/30 shadow-2xl shadow-purple-500/20">
+                <h3 className="text-xs font-black text-gray-300 uppercase tracking-wider mb-3 flex items-center gap-2">
+                  <Database className="w-3 h-3 text-purple-400" />
+                  Block Types
+                </h3>
+                <div className="space-y-2.5">
+                  <div className="flex items-center gap-3 group cursor-pointer">
+                    <div className="w-4 h-4 rounded-md bg-gradient-to-br from-green-400 to-emerald-500 shadow-lg shadow-green-500/50 group-hover:scale-110 transition-transform"></div>
+                    <span className="text-xs text-gray-300 font-medium group-hover:text-white transition-colors">
+                      Genesis Block
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3 group cursor-pointer">
+                    <div className="w-4 h-4 rounded-md bg-gradient-to-br from-pink-400 to-rose-500 shadow-lg shadow-pink-500/50 group-hover:scale-110 transition-transform"></div>
+                    <span className="text-xs text-gray-300 font-medium group-hover:text-white transition-colors">
+                      Latest Block
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3 group cursor-pointer">
+                    <div className="w-4 h-4 rounded-md bg-gradient-to-br from-purple-400 to-violet-500 shadow-lg shadow-purple-500/50 group-hover:scale-110 transition-transform"></div>
+                    <span className="text-xs text-gray-300 font-medium group-hover:text-white transition-colors">
+                      ContentChain TX
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3 group cursor-pointer">
+                    <div className="w-4 h-4 rounded-md bg-gradient-to-br from-blue-400 to-cyan-500 shadow-lg shadow-blue-500/50 group-hover:scale-110 transition-transform"></div>
+                    <span className="text-xs text-gray-300 font-medium group-hover:text-white transition-colors">
+                      Regular Block
+                    </span>
+                  </div>
+                </div>
+                <div className="mt-4 pt-3 border-t border-gray-700/50">
+                  <p className="text-[10px] text-gray-500 italic">
+                    Click blocks to view details
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Block Info Panel */}
+            <AnimatePresence>
+              {selectedBlock && (
+                <BlockInfo
+                  block={selectedBlock}
+                  isGenesis={blocks.indexOf(selectedBlock) === 0}
+                  isFinal={blocks.indexOf(selectedBlock) === blocks.length - 1}
+                />
+              )}
+            </AnimatePresence>
+          </>
+        )}
+      </div>
+
+      {/* Navigation Buttons */}
+      {!loading && !error && blocks.length > 0 && (
+        <motion.div
+          initial={{ y: 100, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={{
+            delay: 0.5,
+            type: "spring",
+            stiffness: 300,
+            damping: 30,
+          }}
+          className="fixed bottom-8 left-1/2 -translate-x-1/2 flex items-center gap-3 bg-gradient-to-r from-gray-900/90 via-purple-900/80 to-gray-900/90 backdrop-blur-2xl px-6 py-4 rounded-2xl border border-purple-500/30 shadow-2xl shadow-purple-500/20 z-50"
+        >
+          <button
+            onClick={() => {
+              const currentIndex = blocks.indexOf(selectedBlock);
+              if (currentIndex > 0) {
+                setSelectedBlock(blocks[currentIndex - 1]);
+              }
+            }}
+            disabled={!selectedBlock || blocks.indexOf(selectedBlock) === 0}
+            className="px-5 py-2.5 bg-gradient-to-r from-purple-600 to-violet-600 hover:from-purple-500 hover:to-violet-500 disabled:from-gray-700 disabled:to-gray-600 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl font-bold flex items-center gap-2 transition-all shadow-lg shadow-purple-500/30 hover:shadow-purple-500/50 hover:scale-105"
+          >
+            ← Previous
+          </button>
+
+          <button
+            onClick={() => setSelectedBlock(blocks[0])}
+            className="px-5 py-2.5 bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-500 hover:to-emerald-500 rounded-xl font-bold flex items-center gap-2 transition-all shadow-lg shadow-green-500/30 hover:shadow-green-500/50 hover:scale-105"
+          >
+            <Blocks className="w-4 h-4" />
+            Genesis
+          </button>
+
+          <div className="px-6 py-3 bg-gradient-to-r from-gray-800/80 to-gray-700/80 rounded-xl border border-gray-600/50 shadow-inner">
+            <div className="flex flex-col items-center">
+              <span className="text-[10px] text-gray-400 uppercase tracking-wider">
+                Position
+              </span>
+              <span className="text-sm font-black text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-pink-400">
+                {selectedBlock ? blocks.indexOf(selectedBlock) + 1 : 0} /{" "}
+                {blocks.length}
+              </span>
+            </div>
+          </div>
+
+          <button
+            onClick={() => setSelectedBlock(blocks[blocks.length - 1])}
+            className="px-5 py-2.5 bg-gradient-to-r from-pink-600 to-rose-600 hover:from-pink-500 hover:to-rose-500 rounded-xl font-bold flex items-center gap-2 transition-all shadow-lg shadow-pink-500/30 hover:shadow-pink-500/50 hover:scale-105"
+          >
+            <Activity className="w-4 h-4" />
+            Latest
+          </button>
+
+          <button
+            onClick={() => {
+              const currentIndex = blocks.indexOf(selectedBlock);
+              if (currentIndex < blocks.length - 1) {
+                setSelectedBlock(blocks[currentIndex + 1]);
+              }
+            }}
+            disabled={
+              !selectedBlock ||
+              blocks.indexOf(selectedBlock) === blocks.length - 1
+            }
+            className="px-5 py-2.5 bg-gradient-to-r from-purple-600 to-violet-600 hover:from-purple-500 hover:to-violet-500 disabled:from-gray-700 disabled:to-gray-600 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl font-bold flex items-center gap-2 transition-all shadow-lg shadow-purple-500/30 hover:shadow-purple-500/50 hover:scale-105"
+          >
+            Next →
+          </button>
+        </motion.div>
+      )}
+
+      {/* Block Addition Notification */}
+      <AnimatePresence>
+        {showAddNotification && (
+          <motion.div
+            initial={{ x: 400, opacity: 0 }}
+            animate={{ x: 0, opacity: 1 }}
+            exit={{ x: 400, opacity: 0 }}
+            transition={{ type: "spring", stiffness: 300, damping: 30 }}
+            className="fixed top-24 right-6 z-50 bg-gradient-to-r from-cyan-900/95 to-blue-900/95 backdrop-blur-2xl border-2 border-cyan-500/50 rounded-2xl p-5 shadow-2xl shadow-cyan-500/30 max-w-sm"
+          >
+            <div className="flex items-start gap-4">
+              <div className="flex-shrink-0 w-12 h-12 bg-gradient-to-br from-cyan-500 to-blue-500 rounded-xl flex items-center justify-center shadow-lg shadow-cyan-500/50">
+                <Plus className="w-6 h-6 text-white" />
+              </div>
+              <div className="flex-1">
+                <h3 className="text-lg font-bold text-white mb-1 flex items-center gap-2">
+                  New Block Added!
+                  <Check className="w-5 h-5 text-green-400" />
+                </h3>
+                <p className="text-sm text-cyan-100 mb-2">
+                  Block #{selectedBlock?.number} has been successfully added to
+                  the chain.
+                </p>
+                <div className="flex items-center gap-2 text-xs text-cyan-300">
+                  <Activity className="w-3 h-3" />
+                  <span>{selectedBlock?.transactionCount} transactions</span>
+                  {selectedBlock?.hasContentChain && (
+                    <>
+                      <span>•</span>
+                      <Shield className="w-3 h-3 text-purple-400" />
+                      <span className="text-purple-400">ContentChain TX</span>
+                    </>
+                  )}
+                </div>
+              </div>
             </div>
           </motion.div>
         )}
-
-        {/* Blockchain Chain - Sequential Animation */}
-        {!loading && animatingBlocks.length > 0 && (
-          <div className="relative">
-            {/* Left Scroll Button */}
-            <button
-              onClick={scrollLeft}
-              className="absolute left-4 top-1/2 transform -translate-y-1/2 z-30 w-12 h-12 md:w-14 md:h-14 glass-premium hover:bg-white/20 rounded-2xl flex items-center justify-center transition-all shadow-2xl border border-white/10"
-            >
-              <ChevronLeft className="w-6 h-6 md:w-7 md:h-7 text-purple-300" />
-            </button>
-
-            {/* Blockchain Container */}
-            <div
-              ref={containerRef}
-              className="overflow-x-auto pb-10 scrollbar-custom rounded-2xl"
-            >
-              <div className="flex items-center gap-0 min-w-max px-6 md:px-10 py-16">
-                {/* Genesis Block Marker */}
-                <motion.div
-                  initial={{ opacity: 0, scale: 0.5 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ duration: 0.8 }}
-                  className="flex flex-col items-center mr-8"
-                >
-                  <motion.div
-                    className="w-24 h-24 md:w-28 md:h-28 bg-gradient-to-br from-purple-500 via-purple-600 to-pink-600 rounded-3xl flex items-center justify-center shadow-2xl shadow-purple-500/60 mb-3 border-4 border-purple-300/50"
-                    animate={{
-                      boxShadow: [
-                        "0 0 40px rgba(168, 85, 247, 0.6)",
-                        "0 0 60px rgba(168, 85, 247, 0.8)",
-                        "0 0 40px rgba(168, 85, 247, 0.6)",
-                      ],
-                    }}
-                    transition={{ duration: 3, repeat: Infinity }}
-                  >
-                    <Zap
-                      className="w-12 h-12 md:w-14 md:h-14 text-white"
-                      fill="currentColor"
-                    />
-                  </motion.div>
-                  <p className="text-sm text-gray-400 font-black uppercase tracking-widest">
-                    GENESIS
-                  </p>
-                </motion.div>
-
-                {/* Blocks appearing sequentially - with smooth transitions */}
-                <AnimatePresence mode="sync">
-                  {animatingBlocks.map((block, index) => (
-                    <BlockCard
-                      key={`block-${block.number}`}
-                      block={block}
-                      isLatest={index === animatingBlocks.length - 1}
-                    />
-                  ))}
-                </AnimatePresence>
-
-                {/* Latest Block Indicator - appears after all blocks */}
-                {animatingBlocks.length > 0 && (
-                  <motion.div
-                    initial={{ opacity: 0, scale: 0.5 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    transition={{
-                      delay: animatingBlocks.length * 0.8 + 0.5,
-                      duration: 0.8,
-                    }}
-                    className="flex flex-col items-center ml-8"
-                  >
-                    <motion.div
-                      animate={{
-                        scale: [1, 1.15, 1],
-                        boxShadow: [
-                          "0 0 40px rgba(34, 197, 94, 0.6)",
-                          "0 0 70px rgba(34, 197, 94, 0.9)",
-                          "0 0 40px rgba(34, 197, 94, 0.6)",
-                        ],
-                      }}
-                      transition={{ duration: 2, repeat: Infinity }}
-                      className="w-24 h-24 md:w-28 md:h-28 bg-gradient-to-br from-green-400 via-green-500 to-emerald-500 rounded-3xl flex items-center justify-center shadow-2xl shadow-green-500/60 mb-3 border-4 border-green-300/50"
-                    >
-                      <Activity className="w-12 h-12 md:w-14 md:h-14 text-white" />
-                    </motion.div>
-                    <p className="text-sm text-gray-400 font-black uppercase tracking-widest">
-                      LIVE
-                    </p>
-                  </motion.div>
-                )}
-              </div>
-            </div>
-
-            {/* Right Scroll Button */}
-            <button
-              onClick={scrollRight}
-              className="absolute right-4 top-1/2 transform -translate-y-1/2 z-30 w-12 h-12 md:w-14 md:h-14 glass-premium hover:bg-white/20 rounded-2xl flex items-center justify-center transition-all shadow-2xl border border-white/10"
-            >
-              <ChevronRight className="w-6 h-6 md:w-7 md:h-7 text-purple-300" />
-            </button>
-
-            {/* Scroll Hint */}
-            <motion.div
-              className="absolute right-20 md:right-24 top-1/2 transform -translate-y-1/2 glass-premium px-5 py-3 rounded-full hidden md:block border border-purple-400/30"
-              animate={{ x: [0, 12, 0] }}
-              transition={{ duration: 2, repeat: Infinity }}
-            >
-              <p className="text-sm text-purple-200 font-bold">
-                Scroll to explore →
-              </p>
-            </motion.div>
-          </div>
-        )}
-
-        {/* Selected Block Details */}
-        <AnimatePresence>
-          {selectedBlock && (
-            <motion.div
-              initial={{ opacity: 0, y: 30, scale: 0.95 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 30, scale: 0.95 }}
-              className="glass-premium p-8 md:p-10 rounded-3xl border-2 border-purple-400/50 shadow-2xl shadow-purple-500/30"
-            >
-              <div className="flex items-center justify-between mb-8">
-                <h2 className="text-2xl md:text-3xl font-black bg-gradient-to-r from-purple-300 to-pink-300 bg-clip-text text-transparent">
-                  Block #{selectedBlock.number} Details
-                </h2>
-                <button
-                  onClick={() => setSelectedBlock(null)}
-                  className="text-gray-400 hover:text-white transition-colors text-3xl w-10 h-10 flex items-center justify-center hover:bg-white/10 rounded-xl"
-                >
-                  ✕
-                </button>
-              </div>
-              <div className="text-center text-gray-300 text-lg">
-                <p className="mb-4">
-                  <strong>Block Number:</strong> #{selectedBlock.number}
-                </p>
-                <p className="mb-4">
-                  <strong>Timestamp:</strong>{" "}
-                  {new Date(selectedBlock.timestamp * 1000).toLocaleString()}
-                </p>
-                <p className="mb-4">
-                  <strong>Transactions:</strong>{" "}
-                  {selectedBlock.transactionCount}
-                </p>
-                <p className="mb-4">
-                  <strong>ContentChain TXs:</strong>{" "}
-                  {selectedBlock.contentChainTxs.length}
-                </p>
-                <button
-                  onClick={() => openInEtherscan("block", selectedBlock.number)}
-                  className="mt-6 px-8 py-3 bg-gradient-to-r from-purple-500 to-pink-500 rounded-xl font-bold flex items-center gap-2 mx-auto hover:shadow-lg hover:shadow-purple-500/50 transition-all"
-                >
-                  View on Etherscan
-                  <ExternalLink className="w-4 h-4" />
-                </button>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* Stats Dashboard */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.3 }}
-          className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6"
-        >
-          <div className="glass-premium p-6 md:p-8 rounded-2xl border border-white/10 hover:border-blue-400/50 transition-all">
-            <div className="flex items-center gap-4 mb-3">
-              <div className="w-12 h-12 md:w-14 md:h-14 bg-blue-500/20 rounded-xl flex items-center justify-center border border-blue-400/30">
-                <Blocks className="w-6 h-6 md:w-7 md:h-7 text-blue-400" />
-              </div>
-              <span className="text-sm md:text-base text-gray-300 font-bold">
-                Tracked Blocks
-              </span>
-            </div>
-            <p className="text-3xl md:text-4xl font-black text-white">
-              {chainStats.totalBlocks}
-            </p>
-          </div>
-
-          <div className="glass-premium p-6 md:p-8 rounded-2xl border border-white/10 hover:border-purple-400/50 transition-all">
-            <div className="flex items-center gap-4 mb-3">
-              <div className="w-12 h-12 md:w-14 md:h-14 bg-purple-500/20 rounded-xl flex items-center justify-center border border-purple-400/30">
-                <Database className="w-6 h-6 md:w-7 md:h-7 text-purple-400" />
-              </div>
-              <span className="text-sm md:text-base text-gray-300 font-bold">
-                CC TXs
-              </span>
-            </div>
-            <p className="text-3xl md:text-4xl font-black text-white">
-              {chainStats.totalTransactions}
-            </p>
-          </div>
-
-          <div className="glass-premium p-6 md:p-8 rounded-2xl border border-white/10 hover:border-green-400/50 transition-all">
-            <div className="flex items-center gap-4 mb-3">
-              <div className="w-12 h-12 md:w-14 md:h-14 bg-green-500/20 rounded-xl flex items-center justify-center border border-green-400/30">
-                <Zap className="w-6 h-6 md:w-7 md:h-7 text-green-400" />
-              </div>
-              <span className="text-sm md:text-base text-gray-300 font-bold">
-                Gas Price
-              </span>
-            </div>
-            <p className="text-2xl md:text-4xl font-black text-white">
-              {gasPrice.standard}{" "}
-              <span className="text-base md:text-xl">Gwei</span>
-            </p>
-          </div>
-
-          <div className="glass-premium p-6 md:p-8 rounded-2xl border border-white/10 hover:border-pink-400/50 transition-all">
-            <div className="flex items-center gap-4 mb-3">
-              <div className="w-12 h-12 md:w-14 md:h-14 bg-pink-500/20 rounded-xl flex items-center justify-center border border-pink-400/30">
-                <Shield className="w-6 h-6 md:w-7 md:h-7 text-pink-400" />
-              </div>
-              <span className="text-sm md:text-base text-gray-300 font-bold">
-                Contracts
-              </span>
-            </div>
-            <p className="text-3xl md:text-4xl font-black text-white">
-              {chainStats.activeContracts}
-            </p>
-          </div>
-        </motion.div>
-
-        {/* Contract Legend */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.4 }}
-          className="glass-premium p-6 md:p-8 rounded-2xl border border-white/10"
-        >
-          <h3 className="text-xl md:text-2xl font-black text-white mb-6 flex items-center gap-3">
-            <Shield className="w-6 h-6 text-purple-400" />
-            ContentChain Smart Contracts (Sepolia)
-          </h3>
-          <div className="grid grid-cols-1 md:grid-cols-5 gap-4 md:gap-5">
-            {Object.entries(CONTRACTS).map(([name, address]) => {
-              const Icon = CONTRACT_ICONS[address.toLowerCase()];
-              return (
-                <button
-                  key={name}
-                  onClick={() => openInEtherscan("address", address)}
-                  className="flex items-center gap-4 p-4 bg-white/5 hover:bg-white/10 rounded-xl transition-all group border border-white/10 hover:border-purple-400/50"
-                >
-                  <div className="w-12 h-12 bg-purple-500/20 rounded-xl flex items-center justify-center flex-shrink-0 group-hover:bg-purple-500/30 transition-colors border border-purple-400/30">
-                    <Icon className="w-6 h-6 text-purple-400" />
-                  </div>
-                  <div className="min-w-0 flex-1 text-left">
-                    <p className="text-sm md:text-base font-black text-white truncate">
-                      {name}
-                    </p>
-                    <p className="text-xs text-gray-400 font-mono truncate">
-                      {formatHash(address)}
-                    </p>
-                  </div>
-                  <ExternalLink className="w-5 h-5 text-gray-500 group-hover:text-purple-400 flex-shrink-0 transition-colors" />
-                </button>
-              );
-            })}
-          </div>
-        </motion.div>
-
-        {/* Info Panel */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.5 }}
-          className="glass-premium p-6 md:p-8 rounded-2xl border border-blue-400/30"
-        >
-          <div className="flex items-start gap-5">
-            <div className="w-14 h-14 bg-blue-500/20 rounded-2xl flex items-center justify-center flex-shrink-0 border border-blue-400/30">
-              <Activity className="w-7 h-7 text-blue-400" />
-            </div>
-            <div className="flex-1">
-              <h3 className="text-xl md:text-2xl font-black text-white mb-4">
-                How This Visualization Works
-              </h3>
-              <div className="space-y-4">
-                <p className="text-gray-200 text-base leading-relaxed">
-                  This page shows{" "}
-                  <span className="text-purple-300 font-bold">
-                    real blocks from the Sepolia testnet
-                  </span>{" "}
-                  via Alchemy. We search the last 5,000 blocks to find
-                  transactions to your ContentChain smart contracts and display
-                  them as connected 3D blocks, simulating how blocks link
-                  together on the blockchain.
-                </p>
-                <div className="grid md:grid-cols-3 gap-4">
-                  <div className="bg-purple-500/10 border border-purple-400/30 rounded-xl p-4">
-                    <div className="flex items-center gap-2 mb-2">
-                      <div className="w-4 h-4 bg-purple-400 rounded-full" />
-                      <span className="text-purple-200 font-bold text-sm">
-                        Purple Blocks
-                      </span>
-                    </div>
-                    <p className="text-purple-300/80 text-xs">
-                      Blocks containing ContentChain transactions
-                    </p>
-                  </div>
-                  <div className="bg-green-500/10 border border-green-400/30 rounded-xl p-4">
-                    <div className="flex items-center gap-2 mb-2">
-                      <div className="w-4 h-4 bg-green-400 rounded-full animate-pulse" />
-                      <span className="text-green-200 font-bold text-sm">
-                        Latest Badge
-                      </span>
-                    </div>
-                    <p className="text-green-300/80 text-xs">
-                      The most recently mined block
-                    </p>
-                  </div>
-                  <div className="bg-gray-500/10 border border-gray-400/30 rounded-xl p-4">
-                    <div className="flex items-center gap-2 mb-2">
-                      <div className="w-4 h-4 bg-gray-400 rounded-full" />
-                      <span className="text-gray-200 font-bold text-sm">
-                        Gray Blocks
-                      </span>
-                    </div>
-                    <p className="text-gray-300/80 text-xs">
-                      Recent blocks without CC transactions
-                    </p>
-                  </div>
-                </div>
-                <div className="bg-yellow-500/10 border border-yellow-400/30 rounded-xl p-4">
-                  <p className="text-yellow-200 text-sm">
-                    <span className="font-black">💡 Tip:</span> Enable{" "}
-                    <span className="text-yellow-100 font-bold">Live Mode</span>{" "}
-                    to automatically refresh every 60 seconds and see new blocks
-                    appear in real-time!
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </motion.div>
-      </div>
-
-      {/* Enhanced Custom Styles */}
-      <style jsx>{`
-        .glass-premium {
-          background: rgba(17, 24, 39, 0.6);
-          backdrop-filter: blur(20px);
-          -webkit-backdrop-filter: blur(20px);
-        }
-
-        .scrollbar-custom::-webkit-scrollbar {
-          height: 10px;
-        }
-
-        .scrollbar-custom::-webkit-scrollbar-thumb {
-          background: linear-gradient(to right, #a855f7, #ec4899);
-          border-radius: 10px;
-        }
-
-        .scrollbar-custom::-webkit-scrollbar-track {
-          background-color: rgba(31, 41, 55, 0.5);
-          border-radius: 10px;
-        }
-
-        * {
-          scrollbar-width: thin;
-          scrollbar-color: #a855f7 rgba(31, 41, 55, 0.5);
-        }
-      `}</style>
-    </div>
+      </AnimatePresence>
+    </main>
   );
-};
-
-export default LiveBlockchainChain;
+}

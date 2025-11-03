@@ -11,13 +11,14 @@ import {
   darkTheme,
 } from "@rainbow-me/rainbowkit";
 import { configureChains, createConfig, WagmiConfig } from "wagmi";
-import { localhost, sepolia } from "wagmi/chains";
+import { sepolia } from "wagmi/chains";
 import { alchemyProvider } from "wagmi/providers/alchemy";
 import { publicProvider } from "wagmi/providers/public";
 
 // Configure chains and providers with Alchemy
+// Only Sepolia is enabled to ensure MetaMask connects to the correct network
 const { chains, publicClient, webSocketPublicClient } = configureChains(
-  [localhost, sepolia],
+  [sepolia], // Removed localhost to prevent network mismatch
   [
     ...(import.meta.env.VITE_ALCHEMY_API_KEY ? [alchemyProvider({ apiKey: import.meta.env.VITE_ALCHEMY_API_KEY })] : []),
     publicProvider(), // Fallback

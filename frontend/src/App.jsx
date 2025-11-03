@@ -12,6 +12,7 @@ import Header from "./components/Header";
 import Footer from "./components/Footer";
 import NotificationContainer from "./components/NotificationContainer";
 import ProfileGuard from "./components/ProfileGuard";
+import NetworkChecker from "./components/NetworkChecker";
 
 // Hooks
 import { useContentCategories } from "./hooks/useContentCategories";
@@ -157,6 +158,7 @@ function App() {
     <Router>
       <div className="min-h-screen bg-gradient-to-br from-gray-900 via-purple-900 to-gray-900 text-white flex flex-col">
         <Header />
+        <NetworkChecker />
         <main className="flex-grow">
           <AnimatedRoutes />
         </main>
