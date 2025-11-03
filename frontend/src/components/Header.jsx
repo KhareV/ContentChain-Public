@@ -70,7 +70,6 @@ const Header = () => {
       name: "🎯 Interactive Simulation",
       path: "/learn/blockchain-visualization",
     },
-
     {
       name: "🔥 Live Blockchain Data",
       path: "/learn/comprehensive-lifecycle",
@@ -78,6 +77,10 @@ const Header = () => {
     {
       name: "📊 Performance Comparison",
       path: "/learn/blockchain-comparison",
+    },
+    {
+      name: "⛓️ Live Blockchain Chain",
+      path: "/learn/live-blockchain-chain",
     },
   ];
 

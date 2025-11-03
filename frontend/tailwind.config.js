@@ -51,6 +51,7 @@ export default {
         "scale-in": "scaleIn 0.3s ease-out",
         "glow-pulse": "glowPulse 2s ease-in-out infinite",
         shimmer: "shimmer 1.5s infinite",
+        "spin-slow": "spin 4s linear infinite",
       },
       keyframes: {
         fadeIn: {

@@ -148,6 +148,23 @@ const LearnHome = () => {
         "ContentChain's Polygon advantage",
       ],
     },
+    {
+      id: 9,
+      title: "⛓️ Live Blockchain Chain",
+      description:
+        "Real-time visualization of actual Sepolia blocks joining together, highlighting ContentChain smart contract transactions.",
+      icon: Blocks,
+      path: "/learn/live-blockchain-chain",
+      color: "violet",
+      topics: [
+        "Live block data from Sepolia testnet",
+        "Visual block-by-block chain formation",
+        "ContentChain transaction highlighting",
+        "Interactive block details & Etherscan links",
+        "Real-time gas prices & chain stats",
+        "Transaction activity visualization",
+      ],
+    },
   ];
 
   return (

@@ -39,6 +39,7 @@ import TransactionLifecycle from "./pages/learn/TransactionLifecycle";
 import BlockchainVisualization from "./pages/learn/BlockchainVisualization";
 import ComprehensiveBlockchainLifecycle from "./pages/learn/ComprehensiveBlockchainLifecycle";
 import BlockchainComparison from "./pages/learn/BlockchainComparison";
+import LiveBlockchainChain from "./pages/learn/LiveBlockchainChain";
 
 function AnimatedRoutes() {
   const location = useLocation();
@@ -137,6 +138,10 @@ function AnimatedRoutes() {
                 <Route
                   path="blockchain-comparison"
                   element={<BlockchainComparison />}
+                />
+                <Route
+                  path="live-blockchain-chain"
+                  element={<LiveBlockchainChain />}
                 />
               </Routes>
             </BlockchainDataProvider>
