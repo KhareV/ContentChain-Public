@@ -35,6 +35,14 @@ Thumbs.db
 # Testing
 coverage/
 
+# Environment files
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!**/.env.example
+
 # Local environment files
 .env
 .env.*
