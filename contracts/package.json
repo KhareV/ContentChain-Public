@@ -44,5 +44,9 @@
   "dependencies": {
     "@openzeppelin/contracts": "^4.9.3",
     "dotenv": "^16.3.1"
+  },
+  "resolutions": {
+    "**/ethers/ws": "8.23.4",
+    "**/@ethersproject/providers/ws": "8.23.4"
   }
 }
